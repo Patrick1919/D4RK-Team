@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 TEHRAN = timezone(timedelta(hours=3, minutes=30))
@@ -128,7 +128,11 @@ def setup(core):
             if cfg["welcome"] and cfg.get("welcome_on", True):
                 for u in m.new_chat_members:
                     if not u.is_bot:
-                        sent = await m.answer(cfg["welcome"].replace("{name}", mention(u)).replace("{gpname}", html.escape(m.chat.title or "")))
+                        link = cfg.get("welcome_link") and cfg.get("invite")
+                        sent = await m.answer(
+                            cfg["welcome"].replace("{name}", mention(u)).replace("{gpname}", html.escape(m.chat.title or "")),
+                            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                                text="🔗 لینک گروه", url=link)]]) if link else None)
                         if cfg.get("welcome_del"):
                             core.later(cfg["welcome_del"], sent.delete)
             return

@@ -548,6 +548,8 @@ def setup(core):
         elif key == "bio_timer":
             await bot.set_chat_description(chat_id, c["bio_text"][:255])
 
+    core.timer_toggle = timer_toggle
+
     async def clock(bot):
         while True:
             await asyncio.sleep(60 - time.time() % 60)

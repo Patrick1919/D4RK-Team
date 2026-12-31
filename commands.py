@@ -20,7 +20,11 @@ def setup(core):
     db, router = core.db, Router()
     core.ALL.update({"attack": ("اتک", attack),
                      "cashtag": ("کشتگ", lambda m: any(e.type == "cashtag" for e in m.entities or
-                                 m.caption_entities or []) or re.search(r"[$€£¥₿]", core.text_of(m)))})
+                                 m.caption_entities or []) or re.search(r"[$€£¥₿]", core.text_of(m))),
+                     "hyperlink": ("هایپرلینک", lambda m: any(e.type == "text_link" for e in m.entities or
+                                   m.caption_entities or [])),
+                     "weblink": ("لینک وب", lambda m: any(not re.search(r"(t|telegram)\.me/", u) for u in re.findall(
+                                 r"(?i)(?:https?://|www\.)\S+", core.text_of(m))))})
 
     # username lock ignores white-listed tags (filled from each group's settings)
     white: dict[int, set] = {}

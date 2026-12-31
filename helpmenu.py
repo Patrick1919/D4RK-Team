@@ -93,7 +93,7 @@ def setup(core):
     def support_screen():
         owner = f"tg://user?id={OWNER_ID}" if OWNER_ID else None
         links = [("• نصب کننده 👨‍💻", os.getenv("INSTALLER_URL") or os.getenv("SUPPORT_URL")),
-                 ("• مالک ربات", os.getenv("OWNER_URL") or owner), ("• کانال ربات", os.getenv("CHANNEL_URL"))]
+                 ("• مالک ربات 👤", os.getenv("OWNER_URL") or owner), ("• کانال ربات 📢", os.getenv("CHANNEL_URL"))]
         rows = [[btn(t, url=url)] for t, url in links if url]
         note = "" if rows else "✵ هنوز لینک پشتیبانی تنظیم نشده ( SUPPORT_URL , CHANNEL_URL ) ."
         return title("پشتیبانی", note), kb(rows + [back("z:s:main")])

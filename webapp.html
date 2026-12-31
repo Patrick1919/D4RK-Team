@@ -5,42 +5,65 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>D4RK Team</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#120c24;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--text:#f2efff;--mute:#a59fc4;--a:#8b5cf6;--b:#14b8a6;--bad:#ef4466}
+:root{--text:#f3f0ff;--mute:#aaa3cf;--line:rgba(255,255,255,.11);--a:#6d5cf6;--b:#a855f7}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:radial-gradient(120% 60% at 100% 0,#33206b,transparent),radial-gradient(90% 50% at 0 100%,#0d4a46,transparent),var(--bg);background-attachment:fixed;color:var(--text);font:14px/1.7 Vazirmatn,Tahoma,sans-serif;min-height:100vh;padding:14px 14px 90px}
-h1{font-size:18px}h2{font-size:14px;margin:18px 0 8px;color:var(--mute)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{text-align:center;padding:10px 4px;margin:0}.stat b{display:block;font-size:18px}.stat span{color:var(--mute);font-size:11px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.row:last-child{border:0}.row>span{overflow-wrap:anywhere;min-width:0}
-button,input,textarea,select{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px}
-button{cursor:pointer;flex:none}button.on{background:linear-gradient(135deg,var(--a),var(--b));border:0}button.bad{background:var(--bad);border:0}
-input,textarea,select{width:100%}textarea{min-height:90px}select option{color:#000}
-.line{display:flex;gap:8px;margin:8px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}
-.meter{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--b),var(--a))}
-nav{position:fixed;inset:auto 0 0;display:flex;gap:6px;padding:10px;background:#160f2cee;border-top:1px solid var(--line)}
-nav button{flex:1}
-#toast{position:fixed;top:12px;right:12px;left:12px;background:#000d;border-radius:12px;padding:10px;text-align:center;display:none;z-index:9}
-.mute{color:var(--mute);font-size:12px}
+body{background:radial-gradient(110% 55% at 100% 0,#5b21b6 0,transparent 60%),radial-gradient(90% 45% at 100% 40%,#8b1e63 0,transparent 65%),radial-gradient(100% 55% at 0 100%,#0d5c63 0,transparent 65%),#141033;background-attachment:fixed;color:var(--text);font:14px/1.7 Vazirmatn,Tahoma,sans-serif;min-height:100vh;padding:14px 14px 104px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px}.brand b{display:block;font-size:20px;letter-spacing:1px;line-height:1.2;background:linear-gradient(90deg,#c4b5fd,#fff);-webkit-background-clip:text;color:transparent}.brand small{color:var(--mute);font-size:11px}
+.brand svg{width:34px;height:34px;color:#a78bfa}
+.online{font-size:11px;padding:5px 12px;border-radius:99px;background:#ffffff12;border:1px solid var(--line)}.online:before{content:'';display:inline-block;width:7px;height:7px;border-radius:9px;background:#34d399;margin-left:6px}
+.card{background:linear-gradient(160deg,#ffffff14,#ffffff09);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px;backdrop-filter:blur(14px)}
+.card>h3{font-size:13px;color:var(--mute);border-right:3px solid var(--b);padding-right:8px;margin-bottom:8px;display:flex;justify-content:space-between}
+.card>h3 span{font-weight:400;font-size:11px}
+.hero{display:flex;gap:12px;align-items:center}.hero>div:first-child{flex:1;text-align:center;min-width:0}.hero h1{font-size:17px;overflow-wrap:anywhere}
+.ring{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(#a855f7 calc(var(--v)*1%),#ffffff14 0)}
+.ring i{width:72px;height:72px;border-radius:50%;background:#2a1b5c;display:grid;place-items:center;font-style:normal;text-align:center;line-height:1.3}.ring b{font-size:22px}.ring small{display:block;font-size:10px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+.scroll{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}.scroll>*{flex:none}
+.chip{font-size:12px;padding:5px 12px;border-radius:99px;background:#ffffff10;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{text-align:center;padding:12px 4px;margin:0}.stat b{display:block;font-size:18px}.stat span{color:var(--mute);font-size:11px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row .t{flex:1;min-width:0;overflow-wrap:anywhere}.row .t small{display:block;color:var(--mute);font-size:11px}
+.icon{width:38px;height:38px;border-radius:12px;background:#ffffff12;display:grid;place-items:center;flex:none}
+button,input,textarea,select{font:inherit;color:inherit;border-radius:13px;border:1px solid var(--line);background:#ffffff0f;padding:8px 14px}
+button{cursor:pointer;flex:none}button.on{background:linear-gradient(135deg,var(--a),var(--b));border-color:transparent}button.off{color:#8d86b5}
+input,textarea,select{width:100%}textarea{min-height:100px}select{width:auto;max-width:55%}select option{color:#000}
+.sw{width:54px;height:29px;border-radius:99px;padding:0;position:relative;direction:ltr}.sw:after{content:'';position:absolute;top:3px;left:28px;width:21px;height:21px;border-radius:50%;background:#8d88ad;transition:.15s}.sw.on:after{left:4px;background:#fff}
+.seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:#ffffff0c;border:1px solid var(--line);margin-bottom:12px}.seg button{flex:1;border:0;background:none;padding:8px 4px;font-size:13px}.seg button.on{background:linear-gradient(135deg,#6d5cf6aa,#a855f7aa)}
+.step{display:flex;align-items:center;gap:6px;direction:ltr}.step input{width:74px;text-align:center}.step button{width:38px;padding:8px 0}
+.note{color:var(--mute);font-size:12px;margin:8px 4px}
+.line{display:flex;gap:8px;margin-bottom:8px}
+nav{position:fixed;inset:auto 10px 10px;display:flex;padding:6px;background:#1c1a4aee;border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(14px)}
+nav button{flex:1;border:0;background:none;padding:6px 0;font-size:11px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}nav button.on{background:#ffffff14;color:#fff}nav svg{width:22px;height:22px}
+#toast{position:fixed;top:12px;right:12px;left:12px;background:#000e;border-radius:14px;padding:11px;text-align:center;display:none;z-index:9}
+.splash{height:75vh;display:grid;place-content:center;justify-items:center;gap:14px;font-size:30px;font-weight:800}.splash i{width:42px;height:42px;border-radius:50%;border:3px solid #ffffff22;border-top-color:var(--b);animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div id="toast"></div><main id="view"><p class="mute">در حال بارگذاری ...</p></main><nav id="nav"></nav>
+<div id="toast"></div><main id="view"><div class="splash">D4RK<i></i></div></main><nav id="nav" hidden></nav>
 <script>
 const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
 const chat = new URLSearchParams(location.search).get('c');
-const TABS = {home:'خانه', locks:'قفل‌ها', users:'کاربران', settings:'تنظیمات'};
-let S, tab = 'home', query = '', busy = false;
+const ICON = {home:'M3 11l9-8 9 8M5 10v10h14V10', locks:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', full:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', users:'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 6.5M18 14c2.5.6 4 2.6 4 6', settings:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4'};
+const TABS = {home:'خانه', locks:'قفل‌ها', full:'پنل کامل', users:'کاربران', settings:'تنظیمات'};
+let S, tab = 'home', busy = false;
+let ui = {locks:'content', cat:'همه', group:'همه', staff:'mods', sub:'main', query:''};
+const fa = v => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
 function el(tag, props, ...kids) {           // text is always set as text, never as HTML
   const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) k.startsWith('on') ? n[k] = v : k === 'class' ? n.className = v : n[k] = v;
-  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+  for (const [k, v] of Object.entries(props || {})) k.startsWith('on') ? n[k] = v : k === 'class' ? n.className = v : k === 'style' ? n.style.cssText = v : n[k] = v;
+  for (const kid of kids.flat(3)) if (kid != null && kid !== false) n.append(kid);
   return n;
 }
-function toast(text) { const t = document.getElementById('toast'); t.textContent = text; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2600); }
+function svg(path) {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  for (const [k, v] of Object.entries({viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'1.8', 'stroke-linecap':'round', 'stroke-linejoin':'round'})) s.setAttribute(k, v);
+  p.setAttribute('d', path); s.append(p); return s;
+}
+function toast(t) { const n = document.getElementById('toast'); n.textContent = t; n.style.display = 'block'; setTimeout(() => n.style.display = 'none', 2600); }
 async function call(action, args) {
   if (busy) return; busy = true;
   try {
@@ -51,61 +74,105 @@ async function call(action, args) {
   } catch (e) { toast('ارتباط با سرور برقرار نشد'); }
   finally { busy = false; }
 }
-const toggle = (label, on, fn) => el('div', {class:'row'}, el('span', {}, label), el('button', {class: on ? 'on' : '', onclick: fn}, on ? 'روشن ✓' : 'خاموش'));
-const setting = (label, key) => toggle(label, !!S.settings[key], () => call('set', {key, value: !S.settings[key]}));
-const number = (label, key) => el('div', {class:'row'}, el('span', {}, label), el('input', {type:'number', value:S.settings[key] || 0, style:'width:110px', onchange:e => call('set', {key, value:+e.target.value || 0})}));
-const card = (...k) => el('div', {class:'card'}, k);
-const head = t => el('h2', {}, t);
-
-function words(list, report) {
-  const input = el('input', {placeholder:'کلمه یا عبارت جدید'});
-  return card(el('div', {class:'line'}, input, el('button', {class:'on', onclick:() => input.value.trim() && call('word', {word:input.value, report})}, 'افزودن')),
-    el('div', {class:'chips'}, list.map(w => el('button', {onclick:() => call('word', {word:w, report, remove:true})}, w + ' ✕'))));
+const card = (title, ...kids) => el('div', {class:'card'}, title ? el('h3', {}, title) : null, ...kids);
+const note = t => el('p', {class:'note'}, t);
+const sw = (on, fn) => el('button', {class:'sw' + (on ? ' on' : ''), onclick:fn, ariaLabel:on ? 'روشن' : 'خاموش'});
+const row = (label, sub, control, icon) => el('div', {class:'row'}, icon ? el('div', {class:'icon'}, icon) : null, el('div', {class:'t'}, label, sub ? el('small', {}, sub) : null), control);
+const seg = (items, current, pick) => el('div', {class:'seg'}, Object.entries(items).map(([k, t]) => el('button', {class:k === current ? 'on' : '', onclick:() => pick(k)}, t)));
+const chips = (items, current, pick) => el('div', {class:'scroll'}, items.map(([k, t]) => el('button', {class:current === k ? 'on' : '', onclick:() => pick(k)}, t)));
+const pick = (key, value) => { ui[key] = value; render(); };
+const set = (key, value) => call('set', {key, value});
+const find = key => S.switches.find(s => s.key === key);
+const switchRow = s => row(s.label, s.note, sw(s.on, () => call('switch', {key:s.key, on:!s.on})));
+const flag = (key, label, sub) => row(label, sub, sw(!!S.fields[key], () => set(key, !S.fields[key])));
+function stepper(key, label, min, max, sub) {
+  const value = S.fields[key], input = el('input', {type:'number', value, onchange:e => set(key, +e.target.value || 0)});
+  return row(label, sub, el('div', {class:'step'}, el('button', {onclick:() => set(key, Math.max(min, value - 1))}, '−'), input, el('button', {onclick:() => set(key, Math.min(max, value + 1))}, '+')));
+}
+function field(f) {
+  if (f.type === 'bool') return flag(f.key, f.label, f.note);
+  if (f.type === 'num') return stepper(f.key, f.label, f.min, f.max, f.note);
+  if (f.type === 'choice') {
+    const s = el('select', {onchange:e => set(f.key, e.target.value)}, Object.entries(f.options).map(([k, t]) => el('option', {value:k}, t)));
+    s.value = S.fields[f.key]; return row(f.label, '', s);
+  }
+  return editor(f.key, f.label);
+}
+function editor(key, label) {
+  const a = el('textarea', {value:S.fields[key] || '', style:'min-height:64px'});
+  return el('div', {class:'row', style:'display:block'}, el('div', {class:'note'}, label), a, el('button', {class:'on', style:'margin-top:8px', onclick:() => set(key, a.value)}, 'ذخیره متن'));
 }
 function home() {
-  const s = S;
-  const stat = (v, t) => el('div', {class:'card stat'}, el('b', {}, String(v)), el('span', {}, t));
-  return [card(el('h1', {}, s.title), el('div', {class:'mute'}, 'آیدی : ' + s.id), el('div', {class:'mute'}, 'اعضا : ' + s.members + (s.credit == null ? '' : ' · اعتبار : ' + s.credit + ' روز')),
-      el('div', {style:'margin-top:8px'}, 'امنیت گروه : ' + s.security + '٪'), el('div', {class:'meter'}, el('i', {style:'width:' + s.security + '%'}))),
-    el('div', {class:'grid'}, stat(s.locks.filter(l => l.mode).length, 'قفل فعال'), stat(s.lists.mods.length + s.lists.deputies.length, 'مدیر و معاون'), stat(s.lists.vip.length, 'کاربر ویژه'),
-      stat(s.lists.muted.length, 'سکوت'), stat(s.lists.banned.length, 'مسدود'), stat(s.words.length, 'کلمه فیلتر')),
-    head('دسترسی سریع'), card(toggle('همه رسانه‌ها', s.allMedia, () => call('lock', {key:'everything'})), setting('قفل ورود', 'joinlock'), setting('خوش‌آمد', 'welcome_on'), setting('ضد تبچی', 'captcha')),
-    head('محافظ‌های هوشمند'), card(setting('ضد پورن', 'porn'), setting('ضد مواد', 'drug'), setting('ضد خشونت', 'violence'), setting('ضد خیانت', 'betray'), setting('آنتی بیولینک', 'biolink'))];
+  const stat = (v, t) => el('div', {class:'card stat'}, el('b', {}, fa(v)), el('span', {}, t));
+  const guard = (key, icon, label, sub) => row(label, sub, sw(S.porn[key], () => call('guard', {key, on:!S.porn[key]})), icon);
+  return [
+    card(null, el('div', {class:'hero'}, el('div', {}, el('h1', {}, S.title), el('div', {class:'chips'}, el('span', {class:'chip'}, 'مالک'), el('span', {class:'chip', dir:'ltr'}, S.id), el('span', {class:'chip'}, '👥 ' + fa(S.members) + ' عضو'), S.credit == null ? null : el('span', {class:'chip'}, '⏳ اعتبار ' + fa(S.credit) + ' روز'))),
+      el('div', {class:'ring', style:'--v:' + S.security}, el('i', {}, el('div', {}, el('b', {}, fa(S.security)), el('small', {}, 'امنیت ٪')))))),
+    S.suggest.length ? card(['برای رسیدن به ۱۰۰٪ فعال کنید', el('span', {}, fa(S.suggest.length) + ' مورد')], el('div', {class:'chips', style:'justify-content:flex-start'}, S.suggest.map(g => el('button', {class:'chip', onclick:() => call('fix', {id:g.id})}, '+ ' + g.label)))) : null,
+    el('div', {class:'grid'}, stat(S.locks.filter(l => l.mode).length, 'قفل فعال'), stat(S.counts.staff, 'مدیر و معاون'), stat(S.counts.vip, 'کاربر ویژه'), stat(S.counts.muted, 'سکوت'), stat(S.counts.banned, 'مسدود'), stat(S.words.length, 'کلمه فیلتر')),
+    card('کلیدهای سریع', ['group','media','ads','invite','joinlock','flood','welcome'].map(k => switchRow(find(k)))),
+    card('محافظ‌های هوشمند', guard('porn', '🛡️', 'ضد پورن کامل', 'رسانه + مخدر + خشونت'), guard('drug', '💊', 'ضد مخدر', 'تصاویر مواد مخدر'), guard('violence', '⚠️', 'ضد خشونت', 'تصاویر خشن و آزار'), note(S.porn.ready ? 'سرویس تشخیص تصویر : متصل' : 'سرویس تشخیص تصویر تنظیم نشده ؛ این محافظ‌ها هنوز چیزی را تشخیص نمی‌دهند .')),
+    S.link ? el('div', {class:'card', onclick:() => { navigator.clipboard?.writeText(S.link); toast('لینک کپی شد'); }}, row('لینک گروه', S.link, el('span', {}, '‹'), '🔗')) : null];
 }
 function locks() {
-  const list = el('div', {class:'card'});
-  const draw = () => list.replaceChildren(...S.locks.filter(l => l.label.includes(query)).map(l =>
-    el('div', {class:'row'}, el('span', {}, l.label), el('button', {class:l.mode ? 'on' : '', onclick:() => call('lock', {key:l.key})}, l.mode ? S.modes[l.mode] : 'خاموش'))));
-  const search = el('input', {placeholder:'جستجوی قفل', value:query, oninput:e => { query = e.target.value.trim(); draw(); }});
+  const active = S.locks.filter(l => l.mode).length, on = S.switches.filter(s => s.on).length;
+  const list = el('div', {});
+  const draw = () => {
+    const q = ui.query;
+    if (ui.locks === 'content') {
+      const items = S.locks.filter(l => l.label.includes(q) && (ui.cat === 'همه' || (ui.cat === 'فعال‌ها' ? l.mode : l.cat === ui.cat)));
+      list.replaceChildren(card(null, items.map(l => row(l.label, '', el('button', {class:l.mode ? 'on' : 'off', onclick:() => call('lock', {key:l.key})}, l.mode ? S.modes[l.mode] : 'خاموش')))));
+    } else {
+      const items = S.switches.filter(s => s.label.includes(q) && (ui.group === 'همه' || (ui.group === 'روشن‌ها' ? s.on : s.group === ui.group)));
+      const groups = [...new Set(items.map(s => s.group))];
+      list.replaceChildren(...groups.map(g => { const mine = items.filter(s => s.group === g); return card([g, el('span', {}, fa(mine.filter(s => s.on).length) + ' از ' + fa(mine.length) + ' روشن')], mine.map(switchRow)); }));
+    }
+  };
   draw();
-  return [search, el('p', {class:'mute', style:'margin:8px 0'}, 'هر لمس : خاموش ← حذف ← اخطار ← سکوت ← مسدود'),
-    card(toggle('قفل همه رسانه‌ها', S.allMedia, () => call('lock', {key:'everything'}))), list];
+  const content = ui.locks === 'content';
+  const names = content ? ['همه','فعال‌ها','لینک و تبلیغ','فوروارد','رسانه','سایر'] : ['همه','روشن‌ها', ...new Set(S.switches.map(s => s.group))];
+  return [seg({content:'قفل‌های محتوا · ' + fa(active + '/' + S.locks.length), switches:'سوییچ‌ها · ' + fa(on + '/' + S.switches.length)}, ui.locks, k => pick('locks', k)),
+    el('input', {placeholder:'جستجو در همه‌ی قفل‌ها...', value:ui.query, style:'margin-bottom:12px', oninput:e => { ui.query = e.target.value.trim(); draw(); }}),
+    chips(names.map(n => [n, n]), content ? ui.cat : ui.group, v => pick(content ? 'cat' : 'group', v)), list,
+    content ? note('هر لمس : خاموش ← حذف ← اخطار ← سکوت ← مسدود') : note('این سوییچ‌ها همان کاری را می‌کنند که دکمه‌های پنل ربات انجام می‌دهند .')];
 }
+function full() { return [S.full.map(g => card(g.title, g.fields.map(field)))]; }
 function users() {
-  const id = el('input', {placeholder:'آیدی عددی کاربر', inputMode:'numeric'});
+  const id = el('input', {placeholder:'مثلا 123456789', inputMode:'numeric'});
   const act = (a, t, cls) => el('button', {class:cls || '', onclick:() => id.value.trim() ? call('user', {act:a, id:id.value}) : toast('آیدی را بنویسید')}, t);
-  const names = {owners:'مالک‌ها', seniors:'مالک ارشد', deputies:'معاون‌ها', mods:'مدیرها', vip:'ویژه‌ها'};
-  const members = {deleted:'دیلیتی‌ها', fake:'فیک‌ها', week:'بازدید یک هفته پیش', month:'بازدید یک ماه پیش', bots:'ربات‌ها', limited:'آزادسازی محدود شده‌ها'};
-  return [head('اقدام سریع'), card(id, el('div', {class:'chips', style:'margin-top:8px'}, act('ban', 'مسدود', 'bad'), act('mute', 'سکوت', 'bad'), act('unban', 'رفع مسدودی'), act('unmute', 'رفع سکوت'), act('vip+', 'افزودن به ویژه', 'on'))),
-    Object.entries(names).map(([k, t]) => [head(t), card(S.lists[k].length ? S.lists[k].map(u => el('div', {class:'row'}, el('span', {}, u), el('button', {onclick:() => call('remove', {list:k, id:u})}, 'عزل'))) : el('span', {class:'mute'}, 'خالی'))]),
-    head('پاکسازی اعضا'), card(S.helper ? null : el('p', {class:'mute'}, 'حذف اعضا به اکانت هلپر نیاز دارد .'),
-      el('div', {class:'chips'}, Object.entries(members).map(([k, t]) => el('button', {onclick:() => tg.showConfirm(t + ' ؟', ok => ok && call('members', {kind:k}))}, t))))];
+  const current = S.staff.find(s => s.key === ui.staff);
+  const members = {fake:'پاکسازی فیک ها', week:'بازدید یک هفته پیش', month:'بازدید یک ماه پیش', deleted:'پاکسازی دیلیتی ها', limited:'آزادسازی محدود ها'};
+  return [chips(S.staff.map(s => [s.key, s.label + ' ' + fa(s.people.length)]), ui.staff, v => pick('staff', v)),
+    card(null, current.people.length ? current.people.map(p => row(p.name, (p.username ? '@' + p.username + ' · ' : '') + p.id, el('button', {onclick:() => tg.showConfirm('عزل ' + p.name + ' ؟', ok => ok && call('remove', {list:current.key, id:p.id}))}, 'عزل'), '👤')) : note('خالی')),
+    card('اقدام سریع با آیدی عددی', id, el('div', {class:'chips', style:'justify-content:flex-start'}, act('ban', 'مسدود', 'on'), act('mute', 'سکوت'), act('unban', 'رفع مسدودی'), act('unmute', 'رفع سکوت'), act('vip+', 'افزودن به ویژه')), note('بن و سکوت را خودِ ربات انجام می‌دهد ؛ ربات باید ادمین با دسترسی محدودسازی باشد .')),
+    card('پاکسازی اعضا', el('div', {class:'chips', style:'justify-content:flex-start'}, Object.entries(members).map(([k, t]) => el('button', {onclick:() => tg.showConfirm(t + ' ؟', ok => ok && call('members', {kind:k}))}, t))), note(S.helper ? 'مالک ، معاون ، مدیر و ویژه هرگز اخراج نمی‌شوند .' : 'حذف اعضا به اکانت هلپر نیاز دارد ( تنظیم نشده ) .'))];
+}
+function words(title, list, items) {
+  const input = el('input', {placeholder:'کلمه یا عبارت جدید'});
+  return card(title, el('div', {class:'line'}, input, el('button', {class:'on', onclick:() => input.value.trim() && call('word', {list, word:input.value})}, 'افزودن')),
+    el('div', {class:'chips', style:'justify-content:flex-start'}, items.length ? items.map(w => el('button', {onclick:() => call('word', {list, word:w, remove:true})}, w + ' ✕')) : note('خالی')));
 }
 function settings() {
-  const text = (key, label) => { const a = el('textarea', {value:S.texts[key]}); return card(el('div', {}, label), a, el('button', {class:'on', onclick:() => call('text', {key, value:a.value})}, 'ذخیره')); };
-  const mode = el('select', {onchange:e => call('set', {key:'ar_mode', value:e.target.value})}, Object.entries(S.reportModes).map(([k, t]) => el('option', {value:k}, t)));
-  mode.value = S.settings.ar_mode || 'delete';
-  return [head('تنظیمات'), card(number('فلود (پیام در ۱۰ ثانیه)', 'flood'), number('حداکثر طول پیام', 'long'), number('اد اجباری', 'add'), number('تعداد اخطار', 'warn_limit'), number('پاک شدن پیام ربات (ثانیه)', 'selfdel'),
-      setting('حذف پیام‌های سرویس', 'service'), setting('ضد ممبر دزد', 'thief'), setting('ضد سندر', 'sender'), setting('دوره آزمایشی تازه‌واردها', 'trial'), setting('زنجیره تبلیغ', 'chain'), setting('گزارش پنل به پیوی', 'panelreport')),
-    head('ضد ریپورت'), card(S.report.map(r => toggle(r.label, r.on, () => call('category', {key:r.key}))), mode), words(S.reportWords, true),
-    head('فیلتر کلمات'), words(S.words, false),
-    head('متن‌ها'), text('welcome', 'متن خوشامد ( {name} و {gpname} )'), text('bye', 'متن خداحافظی'), text('rules', 'قوانین گروه'),
-    head('تاریخچه'), card(S.history.length ? S.history.map(h => el('div', {class:'row'}, el('span', {}, h))) : el('span', {class:'mute'}, 'خالی'))];
+  const tabs = seg({main:'تنظیمات', words:'فیلتر کلمات', perms:'دسترسی گروه', history:'تاریخچه'}, ui.sub, k => pick('sub', k));
+  if (ui.sub === 'words') return [tabs, words('فیلتر کلمات', 'filter', S.words), words('کلمات ممنوعه', 'ban', S.banWords), words('عبارت‌های ضد ریپورت', 'report', S.reportWords)];
+  if (ui.sub === 'perms') return [tabs, card('دسترسی اعضای گروه', S.perms.map(p => row(p.label, '', sw(p.on, () => call('perm', {key:p.key, on:!p.on})))))];
+  if (ui.sub === 'history') return [tabs, card('تاریخچه', S.history.length ? S.history.map(h => row(h, '')) : note('خالی'))];
+  return [tabs,
+    card('ضد تبچی هوشمند', flag('chain', 'زنجیره‌ی تبلیغ بین گروه‌ها', 'همان متن تبلیغی از چند حساب یا در چند گروه ← برخورد'), flag('susp', 'کپچا فقط برای مشکوک‌ها', 'سکوت تا زدن دکمه ؛ جواب ندهد ← اخراج'), stepper('captcha_min', 'مهلت کپچا ( دقیقه )', 1, 30), flag('trial', 'دوره‌ی آزمایشی تازه‌واردها', 'لینک و فوروارد عضو جدید حذف می‌شود'), stepper('trial_h', 'طول دوره ( ساعت )', 1, 168), note('مدیر ، مالک و ویژه همیشه معاف‌اند .')),
+    card('ضد ریپورت', note('محتوایی که باعث ریپورت گروه می‌شود حذف می‌شود .'), S.report.map(r => row(r.label, r.note, sw(r.on, () => call('category', {key:r.key})))), el('div', {class:'note'}, 'واکنش'), seg(S.reportModes, S.fields.ar_mode, v => set('ar_mode', v))),
+    card('پیام رگباری ( فلود )', switchRow({...find('flood'), label:'وضعیت'}), stepper('flood', 'حداکثر پیام در ۱۰ ثانیه', 0, 100)),
+    card('خوش‌آمدگویی', switchRow({...find('welcome'), label:'وضعیت'}), editor('welcome', 'متن خوش‌آمد ( {name} و {gpname} )'), editor('bye', 'متن لفت بک')),
+    card('قوانین گروه', editor('rules', 'قوانین گروه را بنویسید')),
+    note('بقیه‌ی تنظیمات ( زمان‌ها ، قفل خودکار ، جوین اجباری و ... ) در تب «پنل کامل» است .')];
+}
+function header() {
+  return el('header', {}, el('div', {class:'brand'}, svg('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 9v6h2a3 3 0 000-6z'), el('div', {}, el('b', {}, 'D4RK'), el('small', {}, 'پنل مدیریت گروه'))), el('span', {class:'online'}, 'ربات آنلاین'));
 }
 function render() {
   const y = scrollY;
-  document.getElementById('view').replaceChildren(...[{home, locks, users, settings}[tab]()].flat(3).filter(Boolean));
-  document.getElementById('nav').replaceChildren(...Object.entries(TABS).map(([k, t]) => el('button', {class:k === tab ? 'on' : '', onclick:() => { tab = k; render(); scrollTo(0, 0); }}, t)));
+  document.getElementById('view').replaceChildren(header(), ...[{home, locks, full, users, settings}[tab]()].flat(3).filter(Boolean));
+  const nav = document.getElementById('nav'); nav.hidden = false;
+  nav.replaceChildren(...Object.entries(TABS).map(([k, t]) => el('button', {class:k === tab ? 'on' : '', onclick:() => { tab = k; render(); scrollTo(0, 0); }}, svg(ICON[k]), t)));
   scrollTo(0, y);
 }
 call();

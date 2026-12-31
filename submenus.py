@@ -5,7 +5,7 @@ from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, ChatPermissions, Message
 
-from ui import GREEN, RED, back, btn, fa, kb, switch, title, who
+from ui import GREEN, RED, back, btn, fa, kb, onoff, switch, title, who
 
 MODES = {"delete": "حذف", "warn": "اخطار", "mute": "سکوت", "ban": "مسدود"}
 SERVICES = {"join": "جوین و اد", "left": "اخراج و لفت", "info": "اطلاعات گروه", "call": "ویس کال", "pin": "سنجاق"}
@@ -90,11 +90,19 @@ def setup(core):
         if k in ("flood", "long"):
             name = "پیام رگباری" if k == "flood" else "پیام طولانی"
             value = x[k]
-            label = f"تعداد پیام در ۱۰ ثانیه : {fa(value)}" if k == "flood" else f"تعداد کاراکتر : {fa(value or 400)} کاراکتر"
-            return title(name), [
-                switch(f"وضعیت {name}", value, f"v:on:x:{k}"),
-                mode("حالت واکنش", "x", f"{k}mode", x.get(f"{k}mode") or ("mute" if k == "flood" else "delete")),
-                [btn(label, "noop", GREEN)], arrows("x", k)]
+            current = x.get(f"{k}mode") or ("mute" if k == "flood" else "delete")
+            label = f"تعداد پیام در ۱۰ ثانیه : {value}" if k == "flood" else f"تعداد کاراکتر : {value or 400} کاراکتر"
+            about = ("✵ در این بخش می توانید ارسال پشت سر هم پیام را در گروه محدود کنید ." if k == "flood" else
+                     "✵ در این بخش می توانید پیام هایی با تعداد کاراکتر بیش از حد مجاز را در گروه محدود کنید .")
+            row = arrows("x", k)
+            for i in (1, 4):
+                row[i] = btn(row[i].text, row[i].callback_data, GREEN)
+            return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━•── {name} ──•━━\n{about}", [
+                [btn(f"| {onoff(value)} |", f"v:on:x:{k}", GREEN if value else RED),
+                 btn(f"وضعیت {name}", f"v:on:x:{k}")],
+                [btn(f"| {MODES[current]} پیام |" if current == "delete" else f"| {MODES[current]} |", f"v:c:x:{k}mode"),
+                 btn("حالت واکنش", f"v:c:x:{k}mode")],
+                [btn(label, "noop", GREEN)], row])
         if k in ("temp", "temptext"):
             name = "رسانه موقت" if k == "temp" else "متن موقت"
             text, rows = timer(name, c, k, "زمان پاکسازی", "✵ بعد از این زمان خودکار پاک می‌شود ( ۰ = خاموش ) .")
@@ -256,7 +264,8 @@ def setup(core):
                         current = old or ("mute" if key in ("floodmode", "thiefmode") else "delete")
                         new = order[(order.index(current) + 1) % len(order)]
                         await put(chat_id, key, new)
-                        toast = f"حالت واکنش روی « {(REPORT_MODES if key == 'ar_mode' else MODES)[new]} » تنظیم شد !"
+                        what = {"floodmode": " پیام رگباری", "longmode": " پیام طولانی"}.get(key, "")
+                        toast = f"حالت واکنش{what} روی « {(REPORT_MODES if key == 'ar_mode' else MODES)[new]} » تنظیم شد !"
                         alert = True
                     elif act == "n":
                         base = (old or 0) if key != "long" else (old or 400)
