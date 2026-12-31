@@ -100,18 +100,26 @@ def setup(core):
     porn_cache = OrderedDict()  # file_unique_id -> (time, raw Sightengine result): the same media is scanned once
     session = {"s": None}
 
-    def picture(m):
-        """The smallest picture that is still clear enough (~640px): faster and cheaper than the original."""
+    LONG_VIDEO, BIG_VIDEO = 60, 20 * 1024 * 1024  # sync video check: under a minute, and what Bot API can download
+
+    def target(m):
+        """(file, is_video): every video is checked frame by frame, pictures and long clips by one picture."""
+        for x in (m.video, m.animation, m.video_note, m.document):
+            if x and (x is not m.document or (x.mime_type or "").startswith("video/")):
+                if (x.duration or 0) <= LONG_VIDEO and (x.file_size or 0) <= BIG_VIDEO:
+                    return x, True
+                return (x.thumbnail, False) if x.thumbnail else (None, False)
         if m.photo:
             sizes = sorted(m.photo, key=lambda p: max(p.width, p.height))
-            return next((p for p in sizes if max(p.width, p.height) >= 640), sizes[-1])
+            return next((p for p in sizes if max(p.width, p.height) >= 640), sizes[-1]), False
         st = m.sticker
         if st and not (st.is_animated or st.is_video):
-            return st
-        return next((x.thumbnail for x in (m.video, m.animation, m.document, m.video_note, st)
-                     if x and x.thumbnail), None)
+            return st, False
+        if st and st.thumbnail:
+            return st.thumbnail, False
+        return None, False
 
-    async def scan(bot, media):
+    async def scan(bot, media, video):
         key = media.file_unique_id
         hit = porn_cache.get(key)
         if hit and time.time() - hit[0] < 6 * 3600:
@@ -121,10 +129,12 @@ def setup(core):
         form = aiohttp.FormData({"models": "nudity-2.1,recreational_drug,violence",
                                  "api_user": os.getenv("SIGHTENGINE_USER"),
                                  "api_secret": os.getenv("SIGHTENGINE_SECRET")})
-        form.add_field("media", buf.read(), filename="m.jpg")
+        form.add_field("media", buf.read(), filename="v.mp4" if video else "m.jpg")
         if session["s"] is None or session["s"].closed:
-            session["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12))
-        async with session["s"].post("https://api.sightengine.com/1.0/check.json", data=form) as r:
+            session["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
+        url = ("https://api.sightengine.com/1.0/video/check-sync.json" if video
+               else "https://api.sightengine.com/1.0/check.json")
+        async with session["s"].post(url, data=form) as r:
             res = await r.json()
         if res.get("status") != "success":
             core.log.warning("sightengine: %s", res.get("error"))
@@ -134,28 +144,37 @@ def setup(core):
             porn_cache.popitem(last=False)
         return res
 
+    def frames_of(res):
+        data = res.get("data")
+        if isinstance(data, dict) and isinstance(data.get("frames"), list):
+            return data["frames"]  # a video: judge every frame
+        return [res]
+
     def verdict(res, cfg):
-        """Scores from the raw result, judged with the group's own strength; no new API call needed."""
+        """Judged with the group's own strength, so changing the slider needs no new API call."""
         limit = cfg.get("threshold", 60) / 100
-        nudity = res.get("nudity", {})
-        scores = [0]
-        if cfg.get("porn"):
-            scores += [nudity.get(k, 0) for k in ("sexual_activity", "sexual_display", "erotica")]
-            if cfg.get("porn_level") == "strict":
-                scores.append(nudity.get("suggestive", 0) * 0.8)
-        if cfg.get("drug"):
-            scores.append(res.get("recreational_drug", {}).get("prob", 0))
-        if cfg.get("violence"):
-            scores.append(res.get("violence", {}).get("prob", 0))
-        return max(scores) > limit
+        for frame in frames_of(res):
+            scores = [0]
+            nudity = frame.get("nudity", {})
+            if cfg.get("porn"):
+                scores += [nudity.get(k, 0) for k in ("sexual_activity", "sexual_display", "erotica")]
+                if cfg.get("porn_level") == "strict":
+                    scores.append(nudity.get("suggestive", 0) * 0.8)
+            if cfg.get("drug"):
+                scores.append(frame.get("recreational_drug", {}).get("prob", 0))
+            if cfg.get("violence"):
+                scores.append(frame.get("violence", {}).get("prob", 0))
+            if max(scores) > limit:
+                return True
+        return False
 
     async def is_porn(m, bot, cfg):
         if not (os.getenv("SIGHTENGINE_USER") and os.getenv("SIGHTENGINE_SECRET")):
             return False
-        media = picture(m)
+        media, video = target(m)
         if not media:
             return False
-        res = await scan(bot, media)
+        res = await scan(bot, media, video)
         return bool(res) and verdict(res, cfg)
 
     async def porn_applies(m, bot, cfg):

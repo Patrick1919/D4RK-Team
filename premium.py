@@ -2,8 +2,8 @@
 The bot owner sends in private: «پریمیوم 🛡🔗✅» using premium emoji; «حذف پریمیوم» resets."""
 import re
 
-from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, Message
 
 VS = "\ufe0f"
@@ -96,6 +96,23 @@ def setup(core):
             return await m.answer("بنویس «پریمیوم» و بعدش ایموجی‌های پریمیوم رو بفرست.")
         await store(found)
         await m.answer(f"✅ {len(found)} ایموجی پریمیوم ثبت شد.")
+
+    @router.message(owner, F.text.regexp(r"addemoji/([A-Za-z0-9_]{3,64})").as_("match"))
+    async def pack(m: Message, bot: Bot, match: re.Match):
+        """A whole premium emoji pack at once: every emoji in it becomes premium wherever its plain form shows."""
+        try:
+            sticker_set = await bot.get_sticker_set(match[1])
+        except TelegramAPIError:
+            return await m.answer("این ست پیدا نشد . لینک ست ایموجی را دوباره بفرست .")
+        if getattr(sticker_set, "sticker_type", "") != "custom_emoji":
+            return await m.answer("این یک ست ایموجی پریمیوم نیست .")
+        found = {st.emoji.replace(VS, ""): st.custom_emoji_id for st in sticker_set.stickers
+                 if st.custom_emoji_id and st.emoji}
+        if not found:
+            return await m.answer("ایموجی قابل ثبتی در این ست نبود .")
+        await store(found)
+        await m.answer(f"✅ {len(found)} ایموجی از ست «{sticker_set.title}» ثبت شد .\n"
+                       "هر جا همان ایموجی ساده باشد ( در متن و دکمه‌ها ) پریمیوم می‌شود .")
 
     @router.message(owner, F.text == "حذف پریمیوم")
     async def clear(m: Message):
