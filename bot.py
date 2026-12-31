@@ -214,9 +214,10 @@ async def on_button(c: CallbackQuery, bot: Bot):
     await c.answer()
 
 
-async def punish(m, bot, mode):
+async def punish(m, bot, mode, reason="قوانین گروه"):
     chat_id, user = m.chat.id, m.from_user
     await m.delete()
+    await sys.modules[__name__].removed(m, bot, reason)
     if mode == "delete" or m.sender_chat:  # channel senders: delete only
         return
     name = f'<a href="tg://user?id={user.id}">{html.escape(user.full_name)}</a>'

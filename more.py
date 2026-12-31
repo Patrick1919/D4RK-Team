@@ -191,10 +191,12 @@ def setup(core):
                 later(2, m.delete)
             if not service and not m.is_automatic_forward and not await core.sender_is_admin(m, bot):
                 if m.sender_chat and cfg.get("sender"):
+                    await core.removed(m, bot, "ارسال به‌نام کانال یا گروه ( ضد سندر )")
                     return await m.delete()
                 if cfg.get("thief") and re.search(r"(t|telegram)\.me/(\+|joinchat/)|tg://join",
                                                   core.text_of(m) + " ".join(
                                                       e.url or "" for e in m.entities or []), re.I):
+                    await core.removed(m, bot, "لینک دعوت گروه دیگر ( ضد ممبر دزد )")
                     await m.delete()
                     if not m.sender_chat:
                         mode = cfg.get("thiefmode") or "mute"

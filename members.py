@@ -476,6 +476,7 @@ def setup(core):
                 c = await core.mget(chat_id)
                 reason = report_hit(core.text_of(m), c.get("ar_cats", []), c.get("ar_words", []))
                 if reason:
+                    await core.removed(m, bot, f"محتوای گزارش‌شدنی ( {reason} )")
                     await m.delete()
                     mode = c.get("ar_mode") or "delete"
                     if mode == "mute":

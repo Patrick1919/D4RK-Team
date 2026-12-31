@@ -170,6 +170,7 @@ def setup(core):
             if m.new_chat_members and cfg.get("joinlock"):
                 for u in m.new_chat_members:
                     await bot.ban_chat_member(m.chat.id, u.id)
+                await core.removed(m, bot, "قفل ورود فعال است")
                 return await m.delete()
             if m.from_user and not m.sender_chat and not await core.sender_is_admin(m, bot):
                 if cfg.get("limit"):
@@ -177,6 +178,7 @@ def setup(core):
                     rows = await db.run("SELECT n FROM stats WHERE chat_id=? AND day=? AND user_id=?",
                                         m.chat.id, day, m.from_user.id)
                     if rows and rows[0][0] >= cfg["limit"]:
+                        await core.removed(m, bot, "بیشتر از لیمیت پیام روزانه")
                         return await m.delete()
                 if cfg.get("temptext") and m.text:
                     async def expire(msg=m, delay=cfg["temptext"] * 60):

@@ -626,6 +626,7 @@ def setup(core):
         # no-reply list
         target = m.reply_to_message.from_user if m.reply_to_message else None
         if c["nrip"] and target and user.id in c["nrip_list"].get(str(target.id), []):
+            await core.removed(m, bot, "ریپلای روی کاربری که برایش نریپ شده")
             await m.delete()
             if c["nrip_report"]:
                 await notice(m, f"🚫 {who(user.id, user.full_name)} اجازه ریپلای روی این کاربر رو نداری.",
@@ -638,19 +639,23 @@ def setup(core):
         if user.id in x["vip"] and not c["limit_vip"]:
             return False
         if c["cmdlock"] and core.is_fun(text):
+            await core.removed(m, bot, "قفل دستورهای سرگرمی")
             await m.delete()
             return True
         if c["biolink"] and await has_bio_link(bot, user.id):
+            await core.removed(m, bot, "لینک در بیو ( کاربر مسدود شد )")
             await m.delete()
             await bot.ban_chat_member(chat_id, user.id)
             return True
         if c["swearvoice"] and m.voice and await core.voice_swears(bot, m):
+            await core.removed(m, bot, "فحش در پیام صوتی")
             await m.delete()
             return True
         fresh = time.time() - x.get("joined", {}).get(str(user.id), 0) < c["trial_h"] * 3600
         entity_types = {e.type for e in (m.entities or m.caption_entities or [])}
         linked = bool(LINK.search(text) or entity_types & {"url", "text_link"})
         if c["trial"] and fresh and (linked or m.forward_origin):
+            await core.removed(m, bot, "لینک یا فوروارد در دوره‌ی آزمایشی عضویت")
             await m.delete()
             return True
         if c["ban_on"] and any(w in text.lower() for w in c["banwords"]):
