@@ -97,11 +97,14 @@ def setup(core):
         await store(found)
         await m.answer(f"✅ {len(found)} ایموجی پریمیوم ثبت شد.")
 
-    @router.message(owner, F.text.regexp(r"addemoji/([A-Za-z0-9_]{3,64})").as_("match"))
-    async def pack(m: Message, bot: Bot, match: re.Match):
+    @router.message(owner, lambda m: "addemoji/" in (m.text or ""))
+    async def pack(m: Message, bot: Bot):
         """A whole premium emoji pack at once: every emoji in it becomes premium wherever its plain form shows."""
+        found_name = re.search(r"addemoji/([A-Za-z0-9_]{3,64})", m.text or "")
+        if not found_name:
+            return await m.answer("لینک ست ایموجی درست نیست . مثل : t.me/addemoji/NAME")
         try:
-            sticker_set = await bot.get_sticker_set(match[1])
+            sticker_set = await bot.get_sticker_set(found_name[1])
         except TelegramAPIError:
             return await m.answer("این ست پیدا نشد . لینک ست ایموجی را دوباره بفرست .")
         if getattr(sticker_set, "sticker_type", "") != "custom_emoji":
