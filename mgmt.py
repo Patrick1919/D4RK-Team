@@ -108,6 +108,8 @@ def setup(core):
         return spawn(job())
 
     async def is_owner(bot, chat_id, user_id):
+        if core.OWNER_ID and user_id == core.OWNER_ID:
+            return True
         if user_id in (await core.xget(chat_id)).get("owners", []):
             return True
         return (await bot.get_chat_member(chat_id, user_id)).status == "creator"
@@ -436,7 +438,7 @@ def setup(core):
         # management section needs "پنل مدیریتی"; the permissions page is owner only
         if target == "admins" and not await is_owner(bot, chat_id, uid):
             return await c.answer("◆ صرفا مالک گروه به این پنل دسترسی دارد !", show_alert=True)
-        if (target in MANAGE or (kind == "a" and parts[2] in ("list", "reset", "nripclear"))) \
+        if (target in MANAGE - {"link"} or (kind == "a" and parts[2] in ("list", "reset", "nripclear"))) \
                 and not await allowed(bot, chat_id, uid, "panel"):
             return await c.answer("پنل مدیریتی فقط برای مالک گروه فعاله.", show_alert=True)
         if target == "link":
@@ -724,7 +726,11 @@ def setup(core):
             await bot.restrict_chat_member(chat_id, target.id, (await bot.get_chat(chat_id)).permissions)
             await bot.unban_chat_member(chat_id, target.id, only_if_banned=True)
         elif action_ in ("لینک", "دریافت لینک"):
-            await m.reply(await main_link(bot, chat_id))
+            try:
+                text_, markup = await core.link_screen(bot, chat_id)
+                await m.reply(text_, reply_markup=markup)
+            except TelegramAPIError:
+                await m.reply("انجام نشد. ربات دسترسی «دعوت با لینک» لازم داره.")
             return True
         elif action_ == "تگ":
             rows = await db.run("SELECT user_id, name FROM stats WHERE chat_id=? GROUP BY user_id LIMIT 50", chat_id)

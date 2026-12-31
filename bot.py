@@ -19,6 +19,7 @@ TURSO_TOKEN = os.getenv("TURSO_TOKEN", "")
 BASE_URL = os.getenv("RENDER_EXTERNAL_URL", "")
 NAME = "D4RK Team"
 WARN_LIMIT = 3
+OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 log = logging.getLogger("d4rk")
 
 
@@ -154,6 +155,8 @@ admin_cache: dict[int, tuple[float, set]] = {}
 
 
 async def is_admin(bot, chat_id, user_id):
+    if OWNER_ID and user_id == OWNER_ID:  # bot owner: full access in every group
+        return True
     stamp, ids = admin_cache.get(chat_id, (0, set()))
     if time.time() - stamp > 60:
         ids = {a.user.id for a in await bot.get_chat_administrators(chat_id)}
@@ -282,7 +285,7 @@ async def main_polling(bot, dp, init):
 def build(bot):
     core = sys.modules[__name__]
     dp = Dispatcher()
-    import extra, more, mgmt, panel, commands, replica, submenus, members, cleanup, links, helpmenu, miniapp
+    import extra, more, mgmt, panel, commands, replica, submenus, members, cleanup, links, helpmenu, miniapp, premium
     import lang, owner, stats
     extra_router, extra_mw, extra_init = extra.setup(core)
     more_router, more_mw, more_init = more.setup(core)
@@ -298,10 +301,12 @@ def build(bot):
     for middleware in (track, message_log, mgmt_mw, panel_mw, more_mw, extra_mw, core.load_white, members_mw, lang.middleware):
         dp.message.outer_middleware(middleware)
     dp.edited_message.outer_middleware(core.load_white)
+    dp.edited_message.outer_middleware(more_mw)
     dp.callback_query.outer_middleware(mgmt_touch)
-    dp.include_routers(owner_router, stats_router, mgmt_router, replica_router, links.setup(core), helpmenu.setup(core), miniapp.setup(core),
-                       cleanup_router, members_router, command_router, submenu_router, panel_router, more_router,
-                       extra_router, router)
+    premium_router, premium_init = premium.setup(core)
+    dp.include_routers(premium_router, owner_router, stats_router, mgmt_router, replica_router, links.setup(core),
+                       helpmenu.setup(core), miniapp.setup(core), cleanup_router, members_router, command_router,
+                       submenu_router, panel_router, more_router, extra_router, router)
 
     async def init():
         await db.init()
@@ -311,7 +316,8 @@ def build(bot):
         await cleanup_init(bot)
         await mgmt_init(bot)
         await stats_init(bot)
-        await owner_init(bot)  # last: decorates what the others send
+        await owner_init(bot)
+        await premium_init(bot)  # last: decorates what the others send
     return dp, init
 
 

@@ -3,12 +3,12 @@ import asyncio, json, os, re, secrets, time
 from datetime import datetime
 
 from aiogram import Bot, F, Router
-from aiogram.client.session.middlewares.base import BaseRequestMiddleware
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, ChatMemberUpdated, InlineKeyboardMarkup, InputRichMessage, Message
+from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 
 import rich
+from premium import WORD
 from rich import details, esc, p, table
 from ui import GREEN, RED, btn, fa, kb, who
 
@@ -221,11 +221,11 @@ def setup(core):
                          [btn("→ بازگشت", "o:home", None)]])
 
     def emoji_page():
-        chars, words = conf.get("emoji", {}), conf.get("emojiwords", {})
-        rows = [[f'<tg-emoji emoji-id="{i}">{c}</tg-emoji>', f"همه‌ی {c}"] for c, i in chars.items()]
-        rows += [["✨", f"دکمه‌های «{esc(w)}»"] for w in words]
+        rows = [[f'<tg-emoji emoji-id="{i}">{c}</tg-emoji>', f"همه‌ی {c}"] for c, i in core.premium.items()
+                if not c.startswith(WORD)]
+        rows += [["✨", f"دکمه‌های «{esc(c[len(WORD):])}»"] for c in core.premium if c.startswith(WORD)]
         body = (p("✨ ━━•── ایموجی پریمیوم ──•━━",
-                  "الان یک ایموجی پریمیوم برایم بفرست :",
+                  "الان ایموجی پریمیوم برایم بفرست :",
                   "• فقط ایموجی ← هر جا همان ایموجی ساده هست ، پریمیوم می‌شود .",
                   "• ایموجی + نام بخش ( مثلا ✨ پاکسازی ) ← آیکن دکمه‌های آن بخش می‌شود .",
                   "⚠️ تلگرام فقط وقتی اجازه می‌دهد که اکانت سازنده‌ی ربات Telegram Premium داشته باشد .")
@@ -280,12 +280,12 @@ def setup(core):
             rest = m.text
             for e in found:
                 rest = rest.replace(e.extract_from(m.text), "", 1)
-            word = rest.strip()
+            word = rest.strip()[:30]
             if word:
-                await save("emojiwords", conf.get("emojiwords", {}) | {word[:30]: found[0].custom_emoji_id})
+                await core.premium_add({WORD + word: found[0].custom_emoji_id})
             else:
-                await save("emoji", conf.get("emoji", {}) | {
-                    e.extract_from(m.text): e.custom_emoji_id for e in found})
+                await core.premium_add({e.extract_from(m.text).replace("\ufe0f", ""): e.custom_emoji_id
+                                        for e in found})
             body, markup = emoji_page()
             return await rich.send(bot, m.chat.id, p("✓ ثبت شد .") + body, markup)
 
@@ -362,65 +362,13 @@ def setup(core):
         elif act in ("emoji", "emojiclear"):
             waiting[OWNER_ID] = ("emoji",)
             if act == "emojiclear":
-                await save("emoji", {})
-                await save("emojiwords", {})
+                await core.premium_clear()
                 toast = "حذف شد"
             body, markup = emoji_page()
         else:
             return await c.answer()
         await rich.edit(c, body, markup)
         await c.answer(toast)
-
-    # ---------- premium emoji on everything the bot sends ----------
-    def decorate_text(text, chars):
-        if "<tg-emoji" in text:
-            return text
-        pattern = "|".join(map(re.escape, sorted(chars, key=len, reverse=True)))
-        return re.sub(pattern, lambda m: f'<tg-emoji emoji-id="{chars[m[0]]}">{m[0]}</tg-emoji>', text)
-
-    def decorate_markup(markup, chars, words):
-        rows = []
-        for row in markup.inline_keyboard:
-            new = []
-            for b in row:
-                update = {}
-                for char, emoji_id in chars.items():
-                    if char in b.text and b.text.replace(char, "").strip():
-                        update = {"icon_custom_emoji_id": emoji_id, "text": b.text.replace(char, "").strip()}
-                        break
-                if not update:
-                    for word, emoji_id in words.items():
-                        if word in b.text:
-                            update = {"icon_custom_emoji_id": emoji_id}
-                            break
-                new.append(b.model_copy(update=update) if update else b)
-            rows.append(new)
-        return InlineKeyboardMarkup(inline_keyboard=rows)
-
-    class Premium(BaseRequestMiddleware):
-        async def __call__(self, make, bot, method):
-            chars, words = conf.get("emoji", {}), conf.get("emojiwords", {})
-            if not chars and not words:
-                return await make(bot, method)
-            update = {}
-            markup = getattr(method, "reply_markup", None)
-            if isinstance(markup, InlineKeyboardMarkup):
-                update["reply_markup"] = decorate_markup(markup, chars, words)
-            if chars:
-                text = getattr(method, "text", None)
-                if type(method).__name__ in ("SendMessage", "EditMessageText") and text \
-                        and method.parse_mode is not None and not method.entities:
-                    update["text"] = decorate_text(text, chars)
-                body = getattr(method, "rich_message", None)
-                if body and body.html:
-                    update["rich_message"] = InputRichMessage(html=decorate_text(body.html, chars), is_rtl=body.is_rtl)
-            if not update:
-                return await make(bot, method)
-            try:
-                return await make(bot, method.model_copy(update=update))
-            except TelegramBadRequest as e:  # e.g. the owner has no Premium: send it plain
-                core.log.warning("premium emoji refused: %s", e)
-                return await make(bot, method)
 
     # ---------- expiry reminders ----------
     async def remind(bot):
@@ -451,7 +399,6 @@ def setup(core):
         await db.run("CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY, days INTEGER, made INTEGER, "
                      "used_by INTEGER, used_at INTEGER)")
         await load()
-        bot.session.middleware(Premium())
         task = asyncio.create_task(remind(bot))
         tasks.add(task)
 
