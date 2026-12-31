@@ -1,5 +1,5 @@
 """D4RK Team - text commands taken from the reference commands channel"""
-import html, re, time, unicodedata
+import html, re, unicodedata
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -71,11 +71,12 @@ def setup(core):
     async def lock(m, bot, match):
         key, chat_id = names[match[2]], m.chat.id
         locks = dict(await core.get_locks(chat_id))
-        if match[1] in ("قفل", "Lock"):
-            locks.setdefault(key, "delete")
-        else:
-            locks.pop(key, None)
+        locking = match[1] in ("قفل", "Lock")
+        key = "everything" if key == "allmedia" else key
+        if core.is_on(locks, key) != locking:
+            core.toggle_lock(locks, key)
         await core.save_locks(chat_id, locks)
+        key = "allmedia" if key == "everything" else key
         if match[3]:
             deny = set((await core.xget(chat_id)).get("vipdeny", []))
             deny = deny - {key} if match[3] == "عادی" else deny | {key}
@@ -104,19 +105,6 @@ def setup(core):
     async def level(m, bot, match):
         await core.mput(m.chat.id, "threshold", 40 if match[1] == "زیاد" else 75)
         await ok(m)
-
-    @command(r"(?s)^(مسدود|سکوت) (?!\d+$)(.+)$|^مسدود$")
-    async def reason(m, bot, match):
-        reply = m.reply_to_message
-        if not reply or not reply.from_user or await core.is_admin(bot, m.chat.id, reply.from_user.id):
-            return await m.reply("روی پیام یک عضو عادی ریپلای کن.")
-        action, why = match[1] or "مسدود", match[2]
-        if action == "مسدود":
-            await bot.ban_chat_member(m.chat.id, reply.from_user.id)
-        else:
-            await bot.restrict_chat_member(m.chat.id, reply.from_user.id, ChatPermissions(can_send_messages=False))
-        await m.answer(f"✅ {action}: {html.escape(reply.from_user.full_name)}"
-                       + (f"\nدلیل: {html.escape(why)}" if why else ""))
 
     @command(r"^تنظیم متن (خوشامد|جوین اجباری|لفت بک)$")
     async def texts(m, bot, match):
@@ -161,46 +149,6 @@ def setup(core):
             await core.xput(m.chat.id, "white", [])
             return await ok(m)
         await m.reply("\n".join("@" + t for t in (await core.xget(m.chat.id)).get("white", [])) or "خالیه.")
-
-    # ranks and VIP
-    RANKS = {"مالک": "owners", "مدیر": "mods"}
-
-    @command(r"^(تنظیم مالک|ارتقا مالک|عزل مالک|افزودن مدیر|تنظیم مدیر|ادمین|ارتقا مقام|عزل مدیر|"
-             r"ارتقا به (?:عضو )?ویژه|حذف از (?:عضو )?ویژه)(?: (\d+))?$")
-    async def rank(m, bot, match):
-        reply, action = m.reply_to_message, match[1]
-        if not reply or not reply.from_user:
-            return await m.reply("روی پیام کاربر ریپلای کن.")
-        user, chat_id = reply.from_user.id, m.chat.id
-        if "ویژه" in action:
-            vip = set((await core.xget(chat_id))["vip"])
-            vip = vip - {user} if action.startswith("حذف") else vip | {user}
-            await core.xput(chat_id, "vip", list(vip))
-            if match[2]:  # temporary VIP, in hours
-                until = dict((await core.xget(chat_id)).get("vipuntil", {}))
-                until[str(user)] = int(time.time()) + int(match[2]) * 3600
-                await core.xput(chat_id, "vipuntil", until)
-            return await ok(m)
-        member = await bot.get_chat_member(chat_id, m.from_user.id)
-        owners = (await core.xget(chat_id)).get("owners", [])
-        if member.status != "creator" and ("مالک" in action or m.from_user.id not in owners):
-            return await m.reply("دسترسی نداری.")
-        key = "owners" if "مالک" in action else "mods"
-        people = set((await core.xget(chat_id)).get(key, []))
-        people = people - {user} if action.startswith("عزل") else people | {user}
-        await core.xput(chat_id, key, list(people))
-        await ok(m)
-
-    @command(r"^لیست (صاحبان ارشد|مالکین|مدیران گروه|مدیران|اعضای ویژه)$")
-    async def rank_list(m, bot, match):
-        key = "vip" if "ویژه" in match[1] else "owners" if match[1] in ("صاحبان ارشد", "مالکین") else "mods"
-        ids = (await core.xget(m.chat.id)).get(key, [])
-        await m.reply("\n".join(f'<a href="tg://user?id={i}">{i}</a>' for i in ids) or "خالیه.")
-
-    @command(r"^پاکسازی لیست مدیران$", "owner")
-    async def clear_mods(m, bot, match):
-        await core.xput(m.chat.id, "mods", [])
-        await ok(m)
 
     @command(r"^(نجوا گروه|بازی) (فعال|غیرفعال)$")
     async def toggles(m, bot, match):

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import ChatPermissions, Message
+from aiogram.types import Message
 
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 TEHRAN = timezone(timedelta(hours=3, minutes=30))
@@ -25,7 +25,7 @@ HELP = """<b>راهنمای D4RK Team</b>
 
 def setup(core):
     db, router = core.db, Router()
-    cache, hits, recent = {}, defaultdict(deque), defaultdict(lambda: deque(maxlen=500))
+    cache, hits = {}, defaultdict(deque)
 
     async def init():
         await db.run("CREATE TABLE IF NOT EXISTS cfg(chat_id INTEGER PRIMARY KEY, data TEXT)")
@@ -91,10 +91,10 @@ def setup(core):
                 await m.answer(f"{mention(user)} برای پیام دادن {cfg['add'] - done} نفر اد کن.")
                 return True
         if cfg["long"] and len(text) > cfg["long"]:
-            await core.punish(m, bot, cfg.get("longmode") or "mute")
+            await core.punish(m, bot, cfg.get("longmode") or "delete")
             return False
         low = text.lower()
-        if any(w in low for w in cfg["words"]):
+        if user.id not in cfg.get("wordfree", []) and any(w in low for w in cfg["words"]):
             return True
         if cfg["flood"]:
             q, now = hits[m.chat.id, user.id], time.time()
@@ -115,7 +115,6 @@ def setup(core):
             if m.from_user and m.from_user.id == OWNER_ID:
                 return await handler(m, data)
             return
-        recent[m.chat.id].append(m.message_id)
         expired_vip = [u for u, t in cfg.get("vipuntil", {}).items() if t < time.time()]
         if expired_vip:
             await put(m.chat.id, vip=[u for u in cfg["vip"] if str(u) not in expired_vip],
@@ -166,49 +165,6 @@ def setup(core):
             return fn
         return wrap
 
-    async def target(m, bot):
-        reply = m.reply_to_message
-        if not reply or not reply.from_user or reply.sender_chat:
-            await m.reply("روی پیام کاربر ریپلای کن.")
-        elif await core.is_admin(bot, m.chat.id, reply.from_user.id):
-            await m.reply("روی مدیرها اجرا نمی‌شه.")
-        else:
-            return reply.from_user
-
-    @command(r"^(اخطار|حذف اخطار|سکوت|رفع سکوت|بن|ویژه|حذف ویژه)(?: (\d+))?$")
-    async def moderate(m, bot, match):
-        user = await target(m, bot)
-        if not user:
-            return
-        action, chat_id, key = match[1], m.chat.id, (m.chat.id, user.id)
-        if action == "اخطار":
-            n = (await db.run("INSERT INTO warns VALUES(?,?,1) ON CONFLICT(chat_id,user_id) "
-                              "DO UPDATE SET n=n+1 RETURNING n", *key))[0][0]
-            conf = await core.mget(chat_id)
-            limit = conf.get("warn_limit", core.WARN_LIMIT)
-            if n < limit:
-                return await m.answer(f"⚠️ {mention(user)} اخطار {n}/{limit}")
-            await db.run("DELETE FROM warns WHERE chat_id=? AND user_id=?", *key)
-            action = {"mute": "سکوت", "ban": "بن", "kick": "اخراج"}[conf.get("warn_mode", "mute")]
-        if action == "حذف اخطار":
-            await db.run("DELETE FROM warns WHERE chat_id=? AND user_id=?", *key)
-        elif action == "سکوت":
-            until = timedelta(minutes=int(match[2])) if match[2] else None
-            await bot.restrict_chat_member(chat_id, user.id, ChatPermissions(can_send_messages=False),
-                                           until_date=until)
-        elif action == "رفع سکوت":
-            await bot.restrict_chat_member(chat_id, user.id, (await bot.get_chat(chat_id)).permissions)
-        elif action == "بن":
-            await bot.ban_chat_member(chat_id, user.id)
-        elif action == "اخراج":
-            await bot.ban_chat_member(chat_id, user.id)
-            await bot.unban_chat_member(chat_id, user.id)
-        else:
-            vip = set((await get(chat_id))["vip"])
-            vip = vip | {user.id} if action == "ویژه" else vip - {user.id}
-            await put(chat_id, vip=list(vip))
-        await m.answer(f"✅ {action}: {mention(user)}")
-
     @command(r"^(فلود|طول|اد اجباری) (\d{1,4})$")
     async def number(m, bot, match):
         await put(m.chat.id, **{{"فلود": "flood", "طول": "long", "اد اجباری": "add"}[match[1]]: int(match[2])})
@@ -242,14 +198,6 @@ def setup(core):
         await put(m.chat.id, night=value)
         await m.reply("✅ ذخیره شد.")
 
-    @command(r"^پاکسازی (\d{1,3})$")
-    async def purge(m, bot, match):
-        q = recent[m.chat.id]
-        ids = [q.pop() for _ in range(min(int(match[1]) + 1, len(q)))]
-        for i in range(0, len(ids), 100):
-            await bot.delete_messages(m.chat.id, ids[i:i + 100])
-        await m.answer(f"🧹 {max(len(ids) - 1, 0)} پیام پاک شد.")
-
     @command(r"^آمار$")
     async def stats(m, bot, match):
         rows = await db.run("SELECT name, n FROM stats WHERE chat_id=? AND day=? ORDER BY n DESC",
@@ -264,10 +212,6 @@ def setup(core):
         await m.reply(f"فلود: {c['flood']}\nطول: {c['long']}\nاد اجباری: {c['add']}\n"
                       f"عضویت: {c['channel'] or 'خاموش'}\nقفل خودکار: {c['night'] or 'خاموش'}\n"
                       f"فیلترها: {len(c['words'])}\nاعتبار (روز): {days}")
-
-    @command(r"^راهنما$")
-    async def guide(m, bot, match):
-        await m.reply(HELP + "\n<code>راهنمای پیشرفته</code>")
 
     @router.message(group, F.text.regexp(r"^شارژ (\d{1,4})$").as_("match"))
     async def charge(m: Message, match: re.Match):

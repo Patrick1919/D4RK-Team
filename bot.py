@@ -158,9 +158,9 @@ async def is_admin(bot, chat_id, user_id):
     if time.time() - stamp > 60:
         ids = {a.user.id for a in await bot.get_chat_administrators(chat_id)}
         admin_cache[chat_id] = (time.time(), ids)
-    if user_id in ids:
-        return True
     cfg = await xget(chat_id)
+    if user_id in ids and user_id not in cfg.get("honorary", []):
+        return True
     return user_id in [i for k in ("owners", "seniors", "deputies", "mods") for i in cfg.get(k, [])]
 
 
@@ -204,10 +204,6 @@ async def on_button(c: CallbackQuery, bot: Bot):
         return await c.answer()
     if c.data == "close":
         await c.message.delete()
-        return await c.answer()
-    if c.data == "help":
-        import extra
-        await c.message.answer(extra.HELP)
         return await c.answer()
     if c.data == "home":
         await c.message.edit_reply_markup(reply_markup=main_menu())
@@ -264,22 +260,26 @@ async def punish(m, bot, mode):
 @router.edited_message(GROUP)
 async def guard(m: Message, bot: Bot):
     locks = await get_locks(m.chat.id)
-    if not locks or (m.is_automatic_forward and "channelpost" not in locks):
+    if locks is None:
+        return
+    deny = (await xget(m.chat.id)).get("userdeny", {}).get(str(m.from_user.id), []) if m.from_user else []
+    if not (locks or deny) or (m.is_automatic_forward and "channelpost" not in locks):
         return
     hits = [mode for key, mode in locks.items() if key in ALL and ALL[key][1](m)]
-    if not hits or await sender_is_admin(m, bot):
+    personal = any(ALL[key][1](m) for key in deny if key in ALL)
+    if not (hits or personal) or await sender_is_admin(m, bot):
         return
     if (m.from_user and m.from_user.id in (await xget(m.chat.id))["vip"]
             and not (await mget(m.chat.id)).get("limit_vip")):
-        deny = (await xget(m.chat.id)).get("vipdeny", [])
-        hits = [mode for key, mode in locks.items() if key in deny and key in ALL and ALL[key][1](m)]
-        if not hits:
+        vipdeny = (await xget(m.chat.id)).get("vipdeny", [])
+        hits = [mode for key, mode in locks.items() if key in vipdeny and key in ALL and ALL[key][1](m)]
+        if not (hits or personal):
             return
     if (await mget(m.chat.id)).get("dellog"):
         await creator_dm(bot, m.chat.id, "🗑 حذف شد از " + html.escape(
             f"{m.from_user.full_name if m.from_user else '?'}: {text_of(m)[:200]}"))
     try:
-        await punish(m, bot, max(hits, key=SEVERITY.index))
+        await punish(m, bot, max(hits or ["delete"], key=SEVERITY.index))
     except TelegramAPIError as e:
         log.warning("punish failed in %s: %s", m.chat.id, e)
 
@@ -292,36 +292,32 @@ async def main_polling(bot, dp, init):
 
 
 def build(bot):
-    dp = Dispatcher()
-    import extra
-    extra_router, middleware, extra_init = extra.setup(sys.modules[__name__])
-    import more
-    more_router, more_middleware, more_init = more.setup(sys.modules[__name__])
-    import mgmt
     core = sys.modules[__name__]
-    mgmt_router, mgmt_middleware, mgmt_touch, mgmt_init = mgmt.setup(core)
-    import panel
-    panel_router, panel_middleware = panel.setup(sys.modules[__name__])
-    dp.message.outer_middleware(mgmt_middleware)
+    dp = Dispatcher()
+    import extra, more, mgmt, panel, commands, replica, submenus, members, cleanup, links, helpmenu, miniapp
+    extra_router, extra_mw, extra_init = extra.setup(core)
+    more_router, more_mw, more_init = more.setup(core)
+    mgmt_router, mgmt_mw, mgmt_touch, mgmt_init = mgmt.setup(core)
+    panel_router, panel_mw = panel.setup(core)
+    command_router = commands.setup(core)
+    replica_router = replica.setup(core)
+    submenu_router = submenus.setup(core)
+    members_router, members_mw, members_init = members.setup(core)
+    cleanup_router, message_log, cleanup_init = cleanup.setup(core)
+    for middleware in (message_log, mgmt_mw, panel_mw, more_mw, extra_mw, core.load_white, members_mw):
+        dp.message.outer_middleware(middleware)
+    dp.edited_message.outer_middleware(core.load_white)
     dp.callback_query.outer_middleware(mgmt_touch)
-    dp.message.outer_middleware(panel_middleware)
-    dp.message.outer_middleware(more_middleware)
-    dp.message.outer_middleware(middleware)
-    import commands
-    command_router = commands.setup(sys.modules[__name__])
-    import replica
-    dp.include_router(mgmt_router)
-    dp.include_router(replica.setup(sys.modules[__name__]))
-    import submenus
-    dp.message.outer_middleware(core_mw := sys.modules[__name__].load_white)
-    dp.edited_message.outer_middleware(core_mw)
-    dp.include_router(command_router)
-    dp.include_routers(submenus.setup(sys.modules[__name__]), panel_router, more_router, extra_router, router)
+    dp.include_routers(mgmt_router, replica_router, links.setup(core), helpmenu.setup(core), miniapp.setup(core),
+                       cleanup_router, members_router, command_router, submenu_router, panel_router, more_router,
+                       extra_router, router)
 
     async def init():
         await db.init()
         await extra_init()
         await more_init()
+        await members_init()
+        await cleanup_init(bot)
         await mgmt_init(bot)
     return dp, init
 
@@ -356,6 +352,7 @@ def main():
     app = web.Application()
     app.router.add_get("/health", health)
     app.router.add_get("/", health)
+    sys.modules[__name__].miniapp_routes(app, bot)
     SimpleRequestHandler(dp, bot, secret_token=secret).register(app, path="/webhook")
     setup_application(app, dp, bot=bot)
     app.on_startup.append(on_start)

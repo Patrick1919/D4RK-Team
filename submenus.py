@@ -1,7 +1,11 @@
-"""D4RK Team - install menu and sub menus in the same order as the reference"""
+"""D4RK Team - install menu and every sub screen of the settings, all with one layout"""
+import html, os, re, time
+
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import CallbackQuery, ChatPermissions, InlineKeyboardButton as B, InlineKeyboardMarkup as K, Message
+from aiogram.types import CallbackQuery, ChatPermissions, Message
+
+from ui import GREEN, RED, back, btn, fa, kb, switch, title, who
 
 MODES = {"delete": "حذف", "warn": "اخطار", "mute": "سکوت", "ban": "مسدود"}
 SERVICES = {"join": "جوین و اد", "left": "اخراج و لفت", "info": "اطلاعات گروه", "call": "ویس کال", "pin": "سنجاق"}
@@ -10,105 +14,191 @@ PERMS = {"can_send_messages": "ارسال پیام", "can_send_photos": "ارس�
          "can_send_polls": "نظرسنجی", "can_invite_users": "افزودن عضو", "can_pin_messages": "سنجاق"}
 PORN = {"photo": "عکس", "video": "فیلم", "animation": "گیف", "sticker": "استیکر", "document": "فایل",
         "video_note": "سلفی"}
-
-# kinds: s=switch, m=punish mode, n=number(step)
-SUB = {
-    "porn": ("ضد پورن", [("s", "m", "porn", "وضعیت")]),
-    "betray": ("ضد خیانت", [("s", "m", "betray", "وضعیت")]),
-    "captcha": ("ضد تبچی", [("s", "m", "captcha", "وضعیت")]),
-    "thief": ("ضد ممبر دزد", [("s", "m", "thief", "ضد ممبر دزد"), ("m", "m", "thiefmode", "حالت محدودیت")]),
-    "sms": ("سامانه پیامکی", [("s", "m", "sms", "سامانه پیامکی")]),
-    "sender": ("ضد سندر", [("s", "m", "sender", "وضعیت")]),
-    "welcome": ("خوشامدگویی", [("s", "x", "welcome_on", "وضعیت"), ("n", "x", "welcome_del", "پاک‌شدن خودکار (ثانیه)", 10)]),
-    "add": ("افزودن اجباری", [("n", "x", "add", "تعداد اد اجباری", 1)]),
-    "flood": ("پیام رگباری (فلود)", [("n", "x", "flood", "تعداد در ۱۰ ثانیه", 1), ("m", "x", "floodmode", "حالت واکنش")]),
-    "long": ("پیام طولانی (اسپم)", [("n", "x", "long", "تعداد کاراکتر", 50), ("m", "x", "longmode", "حالت واکنش")]),
-    "temp": ("رسانه موقت", [("n", "m", "temp", "زمان پاکسازی (دقیقه)", 1)]),
-    "temptext": ("متن موقت", [("n", "m", "temptext", "زمان پاکسازی (دقیقه)", 1)]),
-    "limit": ("لیمیت پیام", [("n", "m", "limit", "پیام در روز", 10)]),
-    "dellog": ("گزارش حذف", [("s", "m", "dellog", "وضعیت")]),
-    "actlog": ("گزارش فعالیت", [("s", "m", "actlog", "وضعیت")]),
+# anti report: content that gets groups reported. Keyword based; more words can be added per group.
+REPORT = {
+    "scam": ("کلاهبرداری و فیشینگ", r"درآمد تضمینی|سود تضمینی|برنده شدی|شماره کارت.{0,20}رمز|رمز دوم|کد تایید.{0,15}بفرست|airdrop|ایردراپ"),
+    "adult": ("محتوای بزرگسال", r"پورن|سکسی|فیلم سوپر|porn|sex ?chat|\bxxx\b"),
+    "goods": ("کالای غیرقانونی", r"فروش (مواد|اسلحه|سلاح|مدرک|کارت بانکی)|خرید و فروش (مواد|اسلحه)|تریاک|کوکائین"),
+    "personal": ("اطلاعات شخصی", r"کد ?ملی\D{0,6}\d{10}|\b(?:\d[ -]?){16}\b|IR\d{24}"),
+    "film": ("فیلم و سریال", r"دانلود (فیلم|سریال)|قسمت \d+ سریال"),
 }
-TEXT = {"clean": ("پاکسازی", "پاکسازی 100\nپاکسازی کامل 500"), "auto": ("قفل خودکار", "قفل خودکار 23 7"),
-        "join": ("عضویت اجباری", "عضویت @channel\nعضویت off"), "words": ("فیلتر کلمات", "فیلتر کلمه\nحذف فیلتر کلمه\nلیست فیلتر"),
-        "vip": ("حالت ویژه گروه", "روی کاربر ریپلای کن: ویژه"), "up": ("ترفیع خودکار", "روی کاربر ریپلای کن: ترفیع / عزل"),
-        "wtext": ("تنظیم متن خوشامد", "خوشامد متن {name}\nخداحافظی متن {name}")}
-PAGE1 = [["porn"], ["betray", "captcha"], ["clean", "auto"], ["thief"], ["sms"], ["sender", "report"], ["welcome"],
-         ["add", "join"], ["flood", "long"], ["vip"]]
-PAGE2 = [["temp", "temptext"], ["cmd", "limit"], ["up", "words"], ["service"], ["vipaccess"],
-         ["perms", "admins"], ["dellog", "actlog"]]
-EXTRA_LABEL = {"cmd": "واکنش دستور", "service": "تنظیمات سرویس تلگرام", "vipaccess": "دسترسی ویژه",
-               "perms": "دسترسی گروه", "admins": "دسترسی مدیران", "report": "ضد ریپورت"}
+REPORT_MODES = {"delete": "فقط حذف", "mute": "حذف + سکوت", "ban": "حذف + مسدود"}
 
 
-def btn(text, data, style="danger"):
-    return B(text=text, callback_data=data, style=style)
+def report_hit(text, enabled, words=()):
+    low = text.lower()
+    for key in enabled:
+        if key in REPORT and re.search(REPORT[key][1], low, re.I):
+            return REPORT[key][0]
+    return "کلمه سفارشی" if any(w in low for w in words) else None
 
 
 def setup(core):
     router = Router()
 
-    def group_page(n):
-        rows = []
-        for line in (PAGE1 if n == 1 else PAGE2):
-            row = []
-            for k in line:
-                label = SUB[k][0] if k in SUB else TEXT[k][0] if k in TEXT else EXTRA_LABEL[k]
-                row.append(btn(f"• {label} •", f"v:o:{k}:0", "success" if len(line) == 1 else "danger"))
-            rows.append(row)
-        rows.append([btn("▷ بخش بعدی" if n == 1 else "◁ بخش قبلی", f"v:g:{3 - n}:0")])
-        rows.append([btn("← بازگشت", "q:set")])
-        return K(inline_keyboard=rows)
+    async def state(chat_id):
+        return await core.xget(chat_id), await core.mget(chat_id)
 
-    async def view(bot, chat_id, k, page=0):
-        x, m = await core.xget(chat_id), await core.mget(chat_id)
-        cfg, rows = {"x": x, "m": m}, []
+    def arrows(store, key, step=1):
+        steps = (("«««", -100), ("««", -10), ("‹", -1), ("›", 1), ("»»", 10), ("»»»", 100))
+        return [btn(t, f"v:n:{store}:{key}:{d * step}") for t, d in steps]
 
-        def flag(text, data, on):
-            rows.append([btn(f"{text} : {'فعال ✓' if on else 'غیرفعال ✗'}", data, "success" if on else "danger")])
+    def mode(label, store, key, current, modes=MODES):
+        return [btn(f"• {label} : {modes[current]}", f"v:c:{store}:{key}", GREEN)]
 
-        if k in SUB:
-            for i, (kind, store, key, label, *step) in enumerate(SUB[k][1]):
-                value = cfg[store].get(key, True if key == "welcome_on" else 0)
-                if kind == "s":
-                    flag(label, f"v:t:{k}:{i}", value)
-                elif kind == "m":
-                    rows.append([btn(f"{label} : {MODES[value or 'mute']}", f"v:c:{k}:{i}", "primary")])
-                else:
-                    rows.append([btn(f"{label} : {value}", "noop", "success")])
-                    rows.append([btn("‹", f"v:d:{k}:{i}"), btn("›", f"v:u:{k}:{i}", "success")])
-            if k == "porn":
-                for key, label in PORN.items():
-                    flag(label, f"v:p:porn:{key}", key not in m.get("porn_skip", []))
-            if k == "welcome":
-                rows.append([btn("تنظیم متن", "v:h:wtext:0", "success")])
-        elif k == "service":
-            for key, label in SERVICES.items():
-                flag(f"حذف سرویس {label}", f"v:s:service:{key}", key in m.get("svc", []))
-        elif k == "cmd":
-            flag("قفل دستورات", "v:l:cmd:command", "command" in await core.get_locks(chat_id))
-            flag("قفل ورود", "v:j:cmd:0", m.get("joinlock"))
-        elif k == "vipaccess":
-            keys = list(core.ALL)
-            for key in keys[page * 8:page * 8 + 8]:
-                allowed = key not in x.get("vipdeny", [])
-                rows.append([btn(f"ارسال {core.ALL[key][0]} : {'مجاز ✓' if allowed else 'غیرمجاز ✗'}",
-                                 f"v:v:vipaccess:{key}:{page}", "success" if allowed else "danger")])
+    def timer(k, c, key, label, note):
+        value = c.get(key, 0)
+        return title(k, note), [[btn(f"• {label} : {f'{fa(value)} دقیقه' if value else 'غیرفعال ✗'}", "noop",
+                                     GREEN if value else RED)], arrows("m", key)]
+
+    async def screen(bot, chat_id, k, page=0):
+        """Returns (text, rows); the back button is added by the caller."""
+        x, c = await state(chat_id)
+        if k == "porn":
+            ready = os.getenv("SIGHTENGINE_USER") and os.getenv("SIGHTENGINE_SECRET")
+            note = "" if ready else "⚠️ برای تشخیص تصویر باید SIGHTENGINE_USER و SIGHTENGINE_SECRET تنظیم شود ."
+            rows = [switch("وضعیت ضد پورن", c.get("porn"), "v:t:m:porn"),
+                    switch("مواد مخدر", c.get("drug"), "v:t:m:drug"), switch("خشونت", c.get("violence"), "v:t:m:violence")]
+            rows += [switch(f"بررسی {label}", key not in c.get("porn_skip", []), f"v:p:m:porn_skip:{key}")
+                     for key, label in PORN.items()]
+            return title("ضد پورن", note), rows
+        if k in ("thief", "sender", "sms", "dellog", "actlog"):
+            names = {"thief": ("ضد ممبر دزد", "لینک دعوت گروه‌های دیگر حذف می‌شود ."),
+                     "sender": ("ضد سندر", "پیام از طرف کانال‌ها حذف می‌شود ."),
+                     "sms": ("سامانه پیامکی", "هشدار خیانت ادمین با پیامک ( KAVENEGAR_KEY و SMS_TO لازم است ) ."),
+                     "dellog": ("گزارش حذف", "متن پیام‌های حذف‌شده به پیوی مالک ارسال می‌شود ."),
+                     "actlog": ("گزارش فعالیت", "فعالیت ادمین‌ها به پیوی مالک گزارش می‌شود .")}
+            name, note = names[k]
+            rows = [switch("وضعیت", c.get(k, k == "actlog"), f"v:t:m:{k}")]
+            if k == "thief":
+                rows.append(mode("حالت واکنش", "m", "thiefmode", c.get("thiefmode") or "mute"))
+            return title(name, f"✵ {note}"), rows
+        if k == "welcome":
+            return title("خوشامدگویی", "✵ در متن می‌توانید از {name} و {gpname} استفاده کنید ."), [
+                switch("وضعیت خوشامد", x.get("welcome_on", True) and bool(x["welcome"]), "v:w:0:0"),
+                [btn("• تنظیم متن خوشامد", "v:q:welcome", GREEN), btn("• متن خداحافظی", "v:q:bye", GREEN)],
+                [btn("• نمایش متن فعلی", "v:show:welcome")],
+                [btn(f"• پاک شدن خودکار : {fa(x.get('welcome_del', 0))} ثانیه", "noop", GREEN)], arrows("x", "welcome_del")]
+        if k == "join":
+            return title("عضویت اجباری", "✵ ربات باید در کانال ادمین باشد ."), [
+                [btn(f"• کانال : {x['channel'] or 'تنظیم نشده'}", "noop", GREEN if x["channel"] else RED)],
+                [btn("• تنظیم کانال", "v:q:channel", GREEN), btn("• خاموش کردن", "v:off:channel")],
+                [btn("• تنظیم متن عضویت", "v:q:jointext", GREEN)]]
+        if k == "add":
+            return title("افزودن اجباری", "✵ هر کاربر باید این تعداد عضو اضافه کند تا بتواند پیام بدهد ( ۰ = خاموش ) ."), [
+                [btn(f"• تعداد اد اجباری : {fa(x['add'])} نفر", "noop", GREEN if x["add"] else RED)], arrows("x", "add")]
+        if k in ("flood", "long"):
+            name = "پیام رگباری" if k == "flood" else "پیام طولانی"
+            value = x[k]
+            label = f"تعداد پیام در ۱۰ ثانیه : {fa(value)}" if k == "flood" else f"تعداد کاراکتر : {fa(value or 400)} کاراکتر"
+            return title(name), [
+                switch(f"وضعیت {name}", value, f"v:on:x:{k}"),
+                mode("حالت واکنش", "x", f"{k}mode", x.get(f"{k}mode") or ("mute" if k == "flood" else "delete")),
+                [btn(label, "noop", GREEN)], arrows("x", k)]
+        if k in ("temp", "temptext"):
+            name = "رسانه موقت" if k == "temp" else "متن موقت"
+            text, rows = timer(name, c, k, "زمان پاکسازی", "✵ بعد از این زمان خودکار پاک می‌شود ( ۰ = خاموش ) .")
+            return text, rows
+        if k == "limit":
+            return title("لیمیت پیام", "✵ حداکثر پیام هر عضو در روز ( ۰ = نامحدود ) ."), [
+                [btn(f"• پیام در روز : {fa(c.get('limit', 0))}", "noop", GREEN if c.get("limit") else RED)],
+                arrows("m", "limit")]
+        if k == "auto":
+            night = x["night"]
+            start, end = night or (23, 7)
+            return title("قفل خودکار", "✵ گروه در این ساعت‌ها ( به وقت تهران ) قفل می‌شود ."), [
+                switch("وضعیت قفل خودکار", night, "v:night:t:0"),
+                [btn("‹", "v:night:s:-1"), btn(f"شروع : {fa(start)}", "noop", GREEN), btn("›", "v:night:s:1")],
+                [btn("‹", "v:night:e:-1"), btn(f"پایان : {fa(end)}", "noop", GREEN), btn("›", "v:night:e:1")]]
+        if k == "words":
+            words = x["words"]
+            shown = "\n".join(html.escape(w) for w in words[:60]) or "لیست خالی است !"
+            return title("فیلتر کلمات", f"✵ کلمات فیلتر ({fa(len(words))}) :\n{shown}"), [
+                [btn("• افزودن کلمه", "v:q:addfilter", GREEN), btn("• حذف کلمه", "v:q:delfilter")],
+                [btn("• پاکسازی لیست", "c:ask:l.words")]]
+        if k in ("vip", "up"):
+            ids = x.get("vip" if k == "vip" else "mods", [])
+            listed = "\n".join(who(i) for i in ids[:40]) or "لیست خالی است !"
+            if k == "vip":
+                return title("حالت ویژه گروه", f"✵ اعضای ویژه ({fa(len(ids))}) :\n{listed}\n\nروی کاربر ریپلای کن : ویژه / حذف ویژه"), [
+                    switch("اعمال قفل‌ها روی ویژه‌ها", c.get("limit_vip"), "v:t:m:limit_vip"),
+                    [btn("• دسترسی ویژه‌ها", "v:o:vipaccess:0", GREEN), btn("• پاکسازی ویژه‌ها", "c:ask:l.vip")]]
+            return title("ترفیع خودکار", f"✵ مدیران ربات ({fa(len(ids))}) :\n{listed}\n\nروی کاربر ریپلای کن : ترفیع / عزل"), [
+                [btn("• دسترسی مدیران", "z:s:admins", GREEN), btn("• پاکسازی مدیران", "c:ask:l.mods")]]
+        if k == "report":
+            on = c.get("ar_cats", [])
+            rows = [switch(label, key in on, f"v:p:m:ar_cats:{key}") for key, (label, _) in REPORT.items()]
+            rows.append(mode("واکنش", "m", "ar_mode", c.get("ar_mode") or "delete", REPORT_MODES))
+            rows.append([btn("• افزودن عبارت", "v:q:addreport", GREEN), btn("• پاک کردن عبارت‌ها", "v:off:ar_words")])
+            return title("ضد ریپورت", "✵ محتوایی که باعث ریپورت شدن گروه می‌شود حذف می‌شود "
+                         f"( تشخیص بر اساس عبارت است ) .\nعبارت‌های سفارشی : {fa(len(c.get('ar_words', [])))}"), rows
+        if k == "service":
+            return title("سرویس تلگرام", "✵ پیام‌های سرویس انتخاب‌شده حذف می‌شوند ."), [
+                switch(f"حذف سرویس {label}", key in c.get("svc", []), f"v:p:m:svc:{key}") for key, label in SERVICES.items()]
+        if k == "vipaccess":
+            keys = [key for key in core.ALL if key != "allmedia"]
             total = (len(keys) + 7) // 8
-            rows.append([btn("◄", f"v:o:vipaccess:{(page - 1) % total}"), btn(f"{page + 1}/{total}", "noop"),
-                         btn("►", f"v:o:vipaccess:{(page + 1) % total}")])
-        elif k == "perms":
+            page = min(max(page, 0), total - 1)
+            rows = [[btn(f"ارسال {core.ALL[key][0]} : {'مجاز ✓' if key not in x.get('vipdeny', []) else 'غیرمجاز ✗'}",
+                         f"v:v:{key}:{page}", GREEN if key not in x.get("vipdeny", []) else RED)]
+                    for key in keys[page * 8:page * 8 + 8]]
+            nav = []
+            if page < total - 1:
+                nav.append(btn("► بخش بعدی", f"v:o:vipaccess:{page + 1}"))
+            nav.append(btn(f"{total} / {page + 1}", "noop", GREEN))
+            if page > 0:
+                nav.append(btn("بخش قبلی ◄", f"v:o:vipaccess:{page - 1}"))
+            return title("دسترسی ویژه"), rows + [nav]
+        if k == "perms":
             perms = (await bot.get_chat(chat_id)).permissions
-            for key, label in PERMS.items():
-                flag(label, f"v:r:perms:{key}", getattr(perms, key))
-        rows.append([btn("← بازگشت", "v:g:1:0" if any(k in line for line in PAGE1) else "v:g:2:0")])
-        return K(inline_keyboard=rows)
+            return title("دسترسی گروه", "✵ دسترسی همه‌ی اعضای عادی گروه ."), [
+                switch(label, getattr(perms, key), f"v:r:{key}:0") for key, label in PERMS.items()]
+        return title("تنظیمات"), []
+
+    # which screen each stored setting belongs to
+    HOME = {"porn": "porn", "drug": "porn", "violence": "porn", "porn_skip": "porn", "thief": "thief",
+            "thiefmode": "thief", "sender": "sender", "sms": "sms", "dellog": "dellog", "actlog": "actlog",
+            "limit_vip": "vip", "welcome_del": "welcome", "add": "add", "flood": "flood", "floodmode": "flood",
+            "long": "long", "longmode": "long", "temp": "temp", "temptext": "temptext", "limit": "limit",
+            "ar_cats": "report", "ar_mode": "report", "ar_words": "report", "svc": "service", "channel": "join"}
+    PARENT = {**{k: "z:s:p1" for k in ("porn", "thief", "sms", "report", "sender", "welcome", "add", "join",
+                                       "flood", "long", "vip", "auto")},
+              **{k: "z:s:p2" for k in ("temp", "temptext", "limit", "up", "words", "service", "vipaccess", "perms",
+                                       "dellog", "actlog")}}
+
+    async def render(bot, chat_id, k, page=0):
+        if k == "clean":
+            return await core.cleanup_screen(chat_id, "main")
+        text, rows = await screen(bot, chat_id, k, page)
+        return text, kb(rows + [back(PARENT.get(k, "z:s:set"))])
+
+    # ---------- answers to "send me the value" ----------
+    async def save_text(m, kind, value):
+        chat_id = m.chat.id
+        if kind in ("welcome", "bye", "jointext"):
+            await core.xput(chat_id, kind, "" if value == "off" else html.escape(value))
+            if kind == "welcome":
+                await core.xput(chat_id, "welcome_on", True)
+        elif kind == "channel":
+            if not re.fullmatch(r"@\w{4,}", value):
+                return "فرمت درست : @channel"
+            await core.xput(chat_id, "channel", value)
+        elif kind in ("addfilter", "delfilter"):
+            words = set((await core.xget(chat_id))["words"])
+            words = words | {value.lower()} if kind == "addfilter" else words - {value.lower()}
+            await core.xput(chat_id, "words", sorted(words))
+        elif kind == "addreport":
+            words = set((await core.mget(chat_id)).get("ar_words", [])) | {value.lower()}
+            await core.mput(chat_id, "ar_words", sorted(words))
+
+    core.answers = {k: save_text for k in ("welcome", "bye", "jointext", "channel", "addfilter", "delfilter",
+                                           "addreport")}
 
     def install_menu():
-        return K(inline_keyboard=[
-            [btn("• تنظیم اعتبار", "v:i:credit:0"), btn("• نصب خودکار", "v:i:auto:0")],
-            [btn("• افزودن هلپر", "v:i:helper:0"), btn("• پیکربندی", "v:i:config:0")],
-            [btn("• قابلیت ویژه", "v:g:1:0", "success")], [btn("• ورود به پنل", "home", "success")],
+        return kb([
+            [btn("• تنظیم اعتبار", "v:i:credit"), btn("• نصب خودکار", "v:i:auto")],
+            [btn("• افزودن هلپر", "v:i:helper"), btn("• پیکربندی", "v:i:config")],
+            [btn("• قابلیت ویژه", "z:s:p1", GREEN)], [btn("• ورود به پنل", "home", GREEN)],
             [btn("• بستن ✗", "close")]])
 
     @router.message(F.chat.type.in_({"group", "supergroup"}), F.text == "نصب")
@@ -121,78 +211,97 @@ def setup(core):
 
     @router.callback_query(F.data.startswith("v:"))
     async def click(c: CallbackQuery, bot: Bot):
-        chat_id = c.message.chat.id
-        if not await core.is_admin(bot, chat_id, c.from_user.id) or await core.get_locks(chat_id) is None:
+        chat_id, uid = c.message.chat.id, c.from_user.id
+        if not await core.is_admin(bot, chat_id, uid) or await core.get_locks(chat_id) is None:
             return await c.answer("فقط مدیرها", show_alert=True)
-        _, act, k, arg, *rest = c.data.split(":")
-        page = 0
+        _, act, *a = c.data.split(":")
+        page, toast, alert = 0, None, False
         try:
             if act == "i":
-                if k == "credit":
-                    x = await core.xget(chat_id)
-                    import time
-                    days = max(0, int((x["expire"] - time.time()) / 86400))
-                    return await c.answer(f"اعتبار: {days} روز. شارژ توسط مالک ربات: شارژ 30", show_alert=True)
-                if k == "helper":
-                    return await c.answer("هلپر با متغیر HELPER_SESSION تنظیم می‌شه (README)", show_alert=True)
+                if a[0] == "credit":
+                    days = max(0, int(((await core.xget(chat_id))["expire"] - time.time()) / 86400))
+                    return await c.answer(f"اعتبار : {days} روز . شارژ توسط مالک ربات : شارژ 30", show_alert=True)
+                if a[0] == "helper":
+                    return await c.answer("هلپر با متغیر HELPER_SESSION تنظیم می‌شود ( README ) .", show_alert=True)
                 me = await bot.get_chat_member(chat_id, bot.id)
                 ok = getattr(me, "can_delete_messages", False) and getattr(me, "can_restrict_members", False)
                 core.admin_cache.pop(chat_id, None)
                 admins = await bot.get_chat_administrators(chat_id)
                 return await c.answer(f"{'✅ دسترسی‌ها کامله' if ok else '❌ دسترسی حذف و محدودسازی بده'}\n"
-                                      f"تعداد مدیران: {len(admins)}", show_alert=True)
-            if k == "report":
-                return await c.answer("این گزینه هنوز ساخته نشده", show_alert=True)
-            if act == "h":
-                return await c.answer(TEXT[k][1], show_alert=True)
-            if act == "g":
-                markup = group_page(int(k))
-            elif act == "o" and k in TEXT:
-                return await c.answer(TEXT[k][1], show_alert=True)
-            elif act == "o" and k == "admins":
-                admins = await bot.get_chat_administrators(chat_id)
-                text = "\n".join(f"{a.user.first_name}: " + ("مالک" if a.status == "creator" else
-                                 f"حذف{'✓' if a.can_delete_messages else '✗'} بن{'✓' if a.can_restrict_members else '✗'}")
-                                 for a in admins)
-                return await c.answer(text[:200], show_alert=True)
+                                      f"تعداد مدیران : {len(admins)}", show_alert=True)
+            if act == "show":
+                text = (await core.xget(chat_id))["welcome"] or "متنی تنظیم نشده است ."
+                return await c.answer(html.unescape(text)[:200], show_alert=True)
+            if act == "q":
+                core.ask(chat_id, uid, a[0])
+                return await c.answer("✵ لطفا ظرف 2 دقیقه متن موردنظر را در گروه ارسال کنید .", show_alert=True)
+            if act == "o":
+                k, page = a[0], int(a[1])
             else:
-                if act == "o":
-                    page = int(arg)
-                elif act in "tcud":
-                    kind, store, key, label, *step = SUB[k][1][int(arg)]
-                    get, put = (core.xget, core.xput) if store == "x" else (core.mget, core.mput)
-                    old = (await get(chat_id)).get(key, True if key == "welcome_on" else 0)
+                if not await core.allowed(bot, chat_id, uid, "panel"):
+                    return await c.answer("تغییر تنظیمات فقط برای مالک گروه فعاله.", show_alert=True)
+                x, cfg = await state(chat_id)
+                stores = {"m": (cfg, core.mput), "x": (x, core.xput)}
+                if act in ("t", "on", "c", "n", "p"):
+                    store, key = a[0], a[1]
+                    data, put = stores[store]
+                    k = HOME[key]
+                    old = data.get(key)
                     if act == "t":
-                        new = not old
+                        await put(chat_id, key, not (old if old is not None else key == "actlog"))
+                    elif act == "on":
+                        await put(chat_id, key, 0 if old else (8 if key == "flood" else 400))
                     elif act == "c":
-                        order = list(MODES)
-                        new = order[(order.index(old or "mute") + 1) % 4]
+                        order = list(REPORT_MODES if key == "ar_mode" else MODES)
+                        current = old or ("mute" if key in ("floodmode", "thiefmode") else "delete")
+                        new = order[(order.index(current) + 1) % len(order)]
+                        await put(chat_id, key, new)
+                        toast = f"حالت واکنش روی « {(REPORT_MODES if key == 'ar_mode' else MODES)[new]} » تنظیم شد !"
+                        alert = True
+                    elif act == "n":
+                        base = (old or 0) if key != "long" else (old or 400)
+                        new = min(100000, max(0, base + int(a[2])))
+                        if new == old:
+                            return await c.answer()
+                        await put(chat_id, key, new)
                     else:
-                        new = max(0, old + (step[0] if act == "u" else -step[0]))
-                    if new == old:
-                        return await c.answer()
-                    await put(chat_id, key, new)
-                elif act in "psv":
-                    get, put, key = {"p": (core.mget, core.mput, "porn_skip"), "s": (core.mget, core.mput, "svc"),
-                                     "v": (core.xget, core.xput, "vipdeny")}[act]
-                    await put(chat_id, key, list(set((await get(chat_id)).get(key, [])) ^ {arg}))
-                    page = int(rest[0]) if rest else 0
-                elif act == "l":
-                    locks = dict(await core.get_locks(chat_id))
-                    if locks.pop(arg, None) is None:
-                        locks[arg] = "delete"
-                    await core.save_locks(chat_id, locks)
-                elif act == "j":
-                    await core.mput(chat_id, "joinlock", not (await core.mget(chat_id)).get("joinlock"))
+                        await put(chat_id, key, sorted(set(old or []) ^ {a[2]}))
+                elif act == "off":
+                    key = a[0]
+                    k = HOME[key]
+                    await (core.xput(chat_id, key, "") if key == "channel" else core.mput(chat_id, key, []))
+                elif act == "w":
+                    k = "welcome"
+                    if not x["welcome"]:
+                        await core.xput(chat_id, "welcome", "سلام {name} ، به {gpname} خوش آمدی .")
+                        await core.xput(chat_id, "welcome_on", True)
+                    else:
+                        await core.xput(chat_id, "welcome_on", not x.get("welcome_on", True))
+                elif act == "night":
+                    k, what, start_end = "auto", a[0], list(x["night"] or (23, 7))
+                    if what == "t":
+                        await core.xput(chat_id, "night", None if x["night"] else start_end)
+                    else:
+                        i = 0 if what == "s" else 1
+                        start_end[i] = (start_end[i] + int(a[1])) % 24
+                        await core.xput(chat_id, "night", start_end)
+                elif act == "v":
+                    k, page = "vipaccess", int(a[1])
+                    await core.xput(chat_id, "vipdeny", sorted(set(x.get("vipdeny", [])) ^ {a[0]}))
                 elif act == "r":
+                    k = "perms"
                     perms = (await bot.get_chat(chat_id)).permissions.model_dump()
-                    perms[arg] = not perms[arg]
+                    perms[a[0]] = not perms[a[0]]
                     await bot.set_chat_permissions(chat_id, ChatPermissions(**perms),
                                                    use_independent_chat_permissions=True)
-                markup = await view(bot, chat_id, k, page)
-            await c.message.edit_reply_markup(reply_markup=markup)
+                else:
+                    return await c.answer()
+                core.report(bot, c.message.chat, c.from_user, f"تنظیمات بخش « {k} » تغییر کرد .")
+            text, markup = await render(bot, chat_id, k, page)
+            await c.message.edit_text(text, reply_markup=markup)
         except TelegramAPIError as e:
-            core.log.warning("submenu: %s", e)
-        await c.answer()
+            if "not modified" not in str(e):
+                core.log.warning("submenu: %s", e)
+        await c.answer(toast, show_alert=alert)
 
     return router

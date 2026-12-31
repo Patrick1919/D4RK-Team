@@ -1,20 +1,17 @@
 """D4RK Team - panel screens copied button by button from the reference videos, and their behaviour.
 Buttons in a row are listed LEFT to RIGHT (Telegram does not mirror keyboards)."""
-import asyncio, html, io, re, time
+import asyncio, html, re, time
 from datetime import datetime
-from urllib.parse import quote
 
 from aiogram import Bot, F, Router
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import BanChatMember, RestrictChatMember, UnbanChatMember
-from aiogram.types import (BufferedInputFile, CallbackQuery, ChatPermissions, InlineKeyboardButton,
-                           InlineKeyboardMarkup, Message)
+from aiogram.types import CallbackQuery, ChatPermissions, Message
 
-RED, GREEN = "danger", "success"
+from ui import FA, GREEN, RED, btn, kb, onoff, title, who
 AUTO_CLOSE = 180  # seconds without a click
 WRONG = "کاربر عزیز اشتباه میزنی :("
-FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 LINK = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|tg://)", re.I)
 
 DEF = {"betray": False, "betray_window": 2, "betray_count": 5, "betray_mode": "demote", "betray_cases": 1,
@@ -48,36 +45,19 @@ ADMIN_PERMS = [("panel", "پنل مدیریتی"), ("vip", "ویژه کردن"),
                ("pin", "سنجاق"), ("free", "رهایی"), ("pv", "پنل پیوی"), ("info", "اطلاعات گروه"),
                ("config", "پیکربندی")]
 # which permission a text command needs (first match wins)
-NEEDS = [(r"^(ارتقا به (عضو )?ویژه|حذف از (عضو )?ویژه|ویژه|حذف ویژه)", "vip"),
+NEEDS = [(r"^(ارتقا به (عضو )?ویژه|حذف از (عضو )?ویژه|ویژه|حذف ویژه|(?i:setvip|demvip))($| \d)", "vip"),
          (r"^(قفل|باز ?کردن) گروه$", "glock"), (r"^(قفل|باز ?کردن|Lock|Unlock) ", "locks"),
-         (r"^پاکسازی( کامل)? \d+$", "purge"), (r"^لغو پاکسازی$", "unpurge"), (r"^(لینک|دریافت لینک)$", "link"),
+         (r"^پاکسازی($| (?!لیست|اعضای))", "purge"), (r"^لغو پاکسازی$", "unpurge"), (r"^(لینک|دریافت لینک)$", "link"),
          (r"^تگ($| )", "tag"), (r"^(فیلتر|حذف فیلتر|لیست فیلتر)", "filter"), (r"^(معاف|حذف معاف) ", "exempt"),
-         (r"^(بن|مسدود)($|\s)", "ban"), (r"^(اخطار|حذف اخطار)", "warn"), (r"^سکوت($|\s)", "mute"),
-         (r"^(سنجاق|حذف سنجاق)$", "pin"), (r"^(رفع سکوت|رفع مسدود|رهایی)$", "free"),
+         (r"^(بن|مسدود|اخراج|تبچی|(?i:ban|kick))($|\s)", "ban"), (r"^(اخطار|حذف اخطار|(?i:warn|unwarn))$", "warn"),
+         (r"^(سکوت|(?i:mute))($|\s(?!list))", "mute"),
+         (r"^(سنجاق|حذف سنجاق)$", "pin"), (r"^(رفع سکوت|حذف سکوت|رفع مسدود|حذف مسدود|رهایی|(?i:unban|unmute))$", "free"),
          (r"^پنل$", None), (r"^اطلاعات گروه$", "info"), (r"^پیکربندی$", "config")]
 
 RANKS = [("owners", "مالکان گروه"), ("seniors", "ارشد گروه"), ("deputies", "معاونین گروه"),
          ("mods", "مدیران گروه"), ("vip", "اعضای ویژه")]
 STATES = [("muted", "کاربران سکوت"), ("banned", "کاربران مسدود"), ("warned", "کاربران اخطاری"),
           ("free_join", "کاربران معاف جوین"), ("free_add", "کاربران معاف اد")]
-
-
-def btn(text, data="z:x", style=RED, **kw):
-    if "url" in kw:
-        return InlineKeyboardButton(text=text, style=style, **kw)
-    return InlineKeyboardButton(text=text, callback_data=data, style=style)
-
-
-def kb(rows):
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def onoff(on):
-    return "فعال ✓" if on else "غیرفعال ✗"
-
-
-def title(name):
-    return f"• بخش مورد نظر را انتخاب کنید :\n━━•── {name} ──•━━"
 
 
 def jalali(d):
@@ -127,16 +107,45 @@ def setup(core):
                 pass
         return spawn(job())
 
-    def who(uid, name=None):
-        return f'<a href="tg://user?id={uid}">{html.escape(name or str(uid))}</a>'
-
     async def is_owner(bot, chat_id, user_id):
         if user_id in (await core.xget(chat_id)).get("owners", []):
             return True
         return (await bot.get_chat_member(chat_id, user_id)).status == "creator"
 
     async def allowed(bot, chat_id, user_id, perm):
-        return perm is None or perm not in (await cfg(chat_id))["adm_off"] or await is_owner(bot, chat_id, user_id)
+        if perm is None:
+            return True
+        off = (await core.xget(chat_id)).get("useradm", {}).get(str(user_id), [])
+        if perm not in off and perm not in (await cfg(chat_id))["adm_off"]:
+            return True
+        return await is_owner(bot, chat_id, user_id)
+
+    def ask(chat_id, user_id, kind):
+        pending[chat_id, user_id] = (kind, time.time() + 120)
+
+    def report(bot, chat, user, line):
+        """#پنلی report of a panel action, sent to the owners in private."""
+        async def send():
+            stamp_ = datetime.now(core.TEHRAN).strftime("%H:%M")
+            history = [f"{stamp_} · {user.full_name} : {line}", *(await cfg(chat.id)).get("history", [])][:30]
+            await put(chat.id, "history", history)
+            if not (await cfg(chat.id)).get("panelreport", True):
+                return
+            now = datetime.now(core.TEHRAN)
+            y, mo, day = jalali(now)
+            link = (await core.xget(chat.id)).get("invite")
+            text = (f"#پنلی\n• {line}\n━━ • ʀᴇᴘᴏʀᴛ • ━━\n• نام گروه : {html.escape(chat.title or '')}\n"
+                    f"• آیدی گروه : <code>{chat.id}</code>\n"
+                    + (f'• لینک گروه : <a href="{link}">ورود به گروه</a>\n' if link else "")
+                    + f"• دستور دهنده : {who(user.id, user.full_name)}\n• ایدی عددی : <code>{user.id}</code>\n"
+                    + (f"• نام کاربری : @{user.username}\n" if user.username else "")
+                    + f"• ساعت : {now:%H:%M:%S}".translate(FA)
+                    + "\n" + f"• تاریخ : {y}/{mo:02}/{day:02}".translate(FA))
+            await core.creator_dm(bot, chat.id, text)
+        spawn(send())
+
+    core.is_owner, core.allowed, core.ask, core.report, core.spawn = is_owner, allowed, ask, report, spawn
+    core.jalali = jalali
 
     async def notice(m, text, seconds=0):
         sent = await m.answer(text)
@@ -179,13 +188,13 @@ def setup(core):
     def main_screen():
         return ("• به بخش تنظیمات پنلی ربات خوش آمدید :\n━━•── پنل ربات ──•━━", kb([
             [btn("مدیریت 👨‍💻", "z:s:manage", GREEN), btn("تنظیمات ⚙️", "z:s:set", GREEN)],
-            [btn("پشتیبانی 👮", "q:support"), btn("راهنما 🗒", "help")],
-            [btn("تنظیمات هوشمند ⚙️", "z:s:p1", GREEN)],
+            [btn("پشتیبانی 👮", "h:support"), btn("راهنما 🗒", "h:main")],
+            [btn("تنظیمات هوشمند ⚙️", "w:open", GREEN)],
             [btn("بستن پنل", "close")]]))
 
-    back_main = lambda: btn("⫷ بازگشت منو اصلی", "z:s:main", None)
-    back_manage = lambda: btn("بازگشت ⊵", "z:s:manage", None)
-    back = lambda screen: btn("→ بازگشت", f"z:s:{screen}")
+    back_main = lambda: btn("بازگشت ⊵", "z:s:main")
+    back_manage = lambda: btn("بازگشت ⊵", "z:s:manage")
+    back = lambda screen: btn("بازگشت ⊵", f"z:s:{screen}")
 
     def grid_page(n):
         one = lambda t, d, s=RED: [btn(t, d, s)]
@@ -199,7 +208,7 @@ def setup(core):
                     one("• خوشامدگویی •", sub("welcome"), GREEN),
                     [btn("عضویت اجباری •", sub("join")), btn("• افزودن اجباری", sub("add"))],
                     [btn("پیام طولانی(اسپم)", sub("long")), btn("• پیام رگباری(فلود)", sub("flood"))],
-                    one("حالت ویژه گروه", sub("vip"), GREEN), one("▷ بخش بعدی", "z:s:p2"), [back("set")]]
+                    one("حالت ویژه گروه", sub("vip"), GREEN), one("► بخش بعدی", "z:s:p2"), [back("set")]]
             number = "اول"
         else:
             rows = [[btn("متن موقت • 📵", sub("temptext")), btn("• رسانه موقت", sub("temp"))],
@@ -209,9 +218,9 @@ def setup(core):
                     one("• دسترسی ویژه • 🎫", sub("vipaccess"), GREEN),
                     [btn("دسترسی مدیران • 🪪", "z:s:admins"), btn("• دسترسی گروه 🛡", sub("perms"))],
                     [btn("• گزارش فعالیت 📊", sub("actlog")), btn("گزارش حذف • 🗑", sub("dellog"))],
-                    one("بخش قبلی ◄", "z:s:p1"), [btn("بازگشت 🔄", "z:s:set")]]
+                    one("بخش قبلی ◄", "z:s:p1"), [back("set")]]
             number = "دوم"
-        return f"بخش مورد نظر را انتخاب نمائید :\n━━•── بخش {number} ──•━━", kb(rows)
+        return title(f"بخش {number}"), kb(rows)
 
     async def screen(bot, chat_id, name, user_id):
         c = await cfg(chat_id)
@@ -233,7 +242,7 @@ def setup(core):
             return (title("تنظیمات") + "\n✵ در این بخش می توانید با کلیک کردن یکی از دکمه ها تنظیمات ربات قابل اجرا می باشد .",
                     kb([[btn("قفل های اصلی 🛡", "p:main:0")], [btn("قفل های رسانه 🗓", "p:media:0")],
                         [btn("حالت های قفل 🔒", "p:mode:0", GREEN)], [btn("حالت های گروه ⚙️", "z:s:p1", GREEN)],
-                        [btn("بازگشت منو اصلی 🔙", "z:s:main")]]))
+                        [btn("پاکسازی 🧹", "c:s:main", GREEN)], [back_main()]]))
         if name in ("p1", "p2"):
             return grid_page(name)
         if name == "manage":
@@ -264,18 +273,11 @@ def setup(core):
         if name in ("lists1", "lists2"):
             first = name == "lists1"
             rows = [[btn(f"• {t} •", f"z:a:list:{k}")] for k, t in (RANKS if first else STATES)]
-            rows.append([btn("بخش بعدی ►", "z:s:lists2", None) if first else btn("◄ بخش قبلی", "z:s:lists1", None)])
-            rows.append([btn("⫷ بازگشت", "z:s:manage", None)])
+            rows.append([btn("► بخش بعدی", "z:s:lists2") if first else btn("بخش قبلی ◄", "z:s:lists1")])
+            rows.append([back_manage()])
             return title("صفحه اول" if first else "صفحه دوم"), kb(rows)
         if name == "link":
-            link = await main_link(bot, chat_id)
-            return ("◂ جهت حفاظت از لینک گروه ، به صورت مستقیم نمایش داده نمی شود !\n\n"
-                    "◂ لطفا دکمه موردنظر خود را لمس کنید .", kb([
-                        [btn("اشتراک گذاری 🔗", url=f"https://t.me/share/url?url={quote(link)}")],
-                        [btn("عکسدار", "z:a:link:photo", GREEN)], [btn("لینک متنی 💵", "z:a:link:text")],
-                        [btn("لینک موقت ⏱", "z:a:link:temp")], [btn("• لینک یک‌بارمصرف", "z:a:link:once")],
-                        [btn("لینک تاییدی 👮", "z:a:link:approve", GREEN)], [btn("کیوار کد 🖼", "z:a:link:qr", GREEN)],
-                        [btn("ارسال پیوی PV", "z:a:link:pv")], [btn("بستن ⊵ 🚪", "close")]]))
+            return await core.link_screen(bot, chat_id)
         if name == "timer":
             row = lambda text, key: [btn(f"• {text} : {onoff(c[key])} •", f"z:t:{key}:timer", GREEN if c[key] else RED)]
             return title("تایمر گروه"), kb([
@@ -297,9 +299,9 @@ def setup(core):
                         [btn("• پاکسازی لیست افراد •", "z:a:nripclear", GREEN)], [back_manage()]]))
         if name == "special":
             who_limit = "ویژه، کاربران" if c["limit_vip"] else "کاربران"
-            return ("• بخش مورد نظر را انتخاب نمائید :\n───── • تنظیمات اختصاصی • ─────",
-                    kb([[btn(f"• اعمال محدودیت : | {who_limit} |", "z:t:limit_vip:special", None)],
-                        [btn("➔ بازگشت", "z:s:manage", None)]]))
+            return (title("تنظیمات اختصاصی"),
+                    kb([[btn(f"• اعمال محدودیت : | {who_limit} |", "z:t:limit_vip:special", GREEN)],
+                        [back_manage()]]))
         if name == "reset":
             return (title("ریست اطلاعات") + "\n\n✵ همه قفل‌ها و تنظیمات این گروه پاک می‌شود (اعتبار می‌ماند).",
                     kb([[btn("بله، ریست کن", "z:a:reset")], [back_manage()]]))
@@ -314,12 +316,12 @@ def setup(core):
                         [btn(f"• تعداد بررسی : {fa(c['betray_count'])} کاربر")],
                         four("betray_count", "betray"), [btn("بازگشت ⊵", "z:s:p1")]]))
         if name == "tab":
-            return "بخش مورد نظر را انتخاب نمائید :\n━━━ ضد تبچی ━━━", kb([
+            return title("ضد تبچی"), kb([
                 [switch("آنتی بیولینک", "biolink", "tab")], [switch("وضعیت تبچی", "captcha", "tab")],
                 [cycle("حالت تبچی", "tab_mode", "tab")], *clean("tab_clean", "tab"),
                 [btn("ضد تبچی هوشمند", "z:s:smart")], [btn("پنل ممنوعیت", "z:s:ban", GREEN)], [back("p1")]])
         if name == "smart":
-            return ("━━━ ضد تبچی هوشمند ━━━\n\n• زنجیره تبلیغ : تبلیغ یکسان از چند حساب یا در چند گروه ← تبچی کلی\n"
+            return (title("ضد تبچی هوشمند") + "\n\n• زنجیره تبلیغ : تبلیغ یکسان از چند حساب یا در چند گروه ← تبچی کلی\n"
                     "• کپچا : فقط برای کاربران مشکوک ، پاسخ ندهند ← اخراج\n"
                     "• دوره آزمایشی : لینک و فوروارد تازه‌واردها حذف می‌شود\n\n"
                     "• مدیران ، ویژه‌ها و اعضای فعال معاف هستند .", kb([
@@ -329,11 +331,11 @@ def setup(core):
                         [switch("دوره‌ی آزمایشی تازه‌واردها", "trial", "smart")],
                         arrows("trial_h", "smart", f"دوره : {c['trial_h']} ساعت"), [back("tab")]]))
         if name == "ban":
-            return "بخش مورد نظر را انتخاب نمائید :\n━━━ پنل ممنوعیت ━━━", kb([
+            return title("پنل ممنوعیت"), kb([
                 [switch("وضعیت ممنوعیت", "ban_on", "ban")], [cycle("حالت تبچی", "ban_mode", "ban")],
                 *clean("ban_clean", "ban"), [btn("مدیریت کلمات ممنوعه", "z:s:words", GREEN)], [back("tab")]])
         if name == "words":
-            return "بخش مورد نظر را انتخاب نمائید :\n━━━ لیست کلمات ممنوعه ━━━", kb([
+            return title("لیست کلمات ممنوعه"), kb([
                 [btn("افزودن کلمه", "z:a:ask:addword", GREEN)], [btn("حذف کلمه", "z:a:ask:delword")],
                 [btn("لیست ممنوعیت", "z:s:wordlist", GREEN)], [back("ban")]])
         if name == "wordlist":
@@ -359,7 +361,7 @@ def setup(core):
             rows = [[btn(f"{t} : {onoff(k not in c['adm_off'])}", f"z:a:perm:{k}",
                          GREEN if k not in c["adm_off"] else RED)] for k, t in ADMIN_PERMS]
             rows += [[btn("◆ محدودیت مالکین و معاونین", "z:a:soon")], [back("p2")]]
-            return ("┄┅━┃ دسترسی مدیران ┃━┅┄\n\n✵ در این قسمت مشخص کنید مدیران گروه به کدام بخش از ربات دسترسی داشته باشند .\n\n"
+            return (title("دسترسی مدیران") + "\n\n✵ در این قسمت مشخص کنید مدیران گروه به کدام بخش از ربات دسترسی داشته باشند .\n\n"
                     "✓ سبز : فعال ( مدیران دسترسی دارند )\n✗ قرمز : غیرفعال ( صرفا مالک گروه دسترسی دارد )\n\n"
                     "◆ صرفا مالک گروه به این پنل دسترسی دارد !", kb(rows))
         return main_screen()
@@ -380,6 +382,8 @@ def setup(core):
         async def close():
             closers.pop(key, None)
             await m.edit_text("• پنل مدیریتی به صورت خودکار بسته شد !")
+            if seconds := (await cfg(m.chat.id)).get("selfdel"):
+                later(seconds, m.delete)
         closers[key] = later(AUTO_CLOSE, close)
 
     async def touch(handler, c: CallbackQuery, data):
@@ -408,6 +412,8 @@ def setup(core):
         if await core.sender_is_admin(m, bot) and await core.get_locks(m.chat.id) is not None:
             text, markup = main_screen()
             keep_open(await m.reply(text, reply_markup=markup))
+            if m.from_user and not m.sender_chat:
+                report(bot, m.chat, m.from_user, "پنل در گروه باز شد .")
 
     # old entry points of the previous menus lead to the new screens
     OLD = {"home": "main", "q:set": "set", "v:g:1:0": "p1", "v:g:2:0": "p2",
@@ -429,10 +435,10 @@ def setup(core):
         # management section needs "پنل مدیریتی"; the permissions page is owner only
         if target == "admins" and not await is_owner(bot, chat_id, uid):
             return await c.answer("◆ صرفا مالک گروه به این پنل دسترسی دارد !", show_alert=True)
-        if (target in MANAGE or (kind == "a" and parts[2] in ("list", "link", "reset", "nripclear"))) \
+        if (target in MANAGE or (kind == "a" and parts[2] in ("list", "reset", "nripclear"))) \
                 and not await allowed(bot, chat_id, uid, "panel"):
             return await c.answer("پنل مدیریتی فقط برای مالک گروه فعاله.", show_alert=True)
-        if target == "link" or (kind == "a" and parts[2] == "link"):
+        if target == "link":
             if not await allowed(bot, chat_id, uid, "link"):
                 return await c.answer("دسترسی دریافت لینک نداری.", show_alert=True)
         try:
@@ -472,6 +478,8 @@ def setup(core):
                     toast = f"• تعداد بررسی خیانت {value} عدد تنظیم شد !"
             else:
                 return await action(c, bot, parts[2], parts[3] if len(parts) > 3 else None)
+            label = {"t": "تغییر وضعیت", "c": "تغییر حالت", "n": "تغییر مقدار"}[kind]
+            report(bot, c.message.chat, c.from_user, f"{label} « {parts[2]} » : {(await cfg(chat_id))[parts[2]]}")
             await show(c, bot, target)
             await c.answer(alert or toast, show_alert=bool(alert))
         except TelegramAPIError as e:
@@ -481,7 +489,7 @@ def setup(core):
     async def action(c, bot, what, arg):
         chat_id, uid = c.message.chat.id, c.from_user.id
         if what == "soon":
-            return await c.answer("این صفحه تو ویدیو نبود و هنوز ساخته نشده.", show_alert=True)
+            return await c.answer("روی پیام مدیر ریپلای کن : «پنل کاربر» ← تنظیم ادمین", show_alert=True)
         if what == "perm":
             off = set((await cfg(chat_id))["adm_off"]) ^ {arg}
             await put(chat_id, "adm_off", sorted(off))
@@ -494,9 +502,7 @@ def setup(core):
                 ids = (await core.xget(chat_id)).get(arg, [])
             text = f"• {names[arg]} :\n\n" + ("\n".join(who(i) for i in ids[:80]) if ids else "✵ لیست خالی است !")
             back_to = "lists1" if arg in dict(RANKS) else "lists2"
-            await c.message.edit_text(text, reply_markup=kb([[btn("بازگشت ⊵", f"z:s:{back_to}", None)]]))
-        elif what == "link":
-            return await send_link(c, bot, arg)
+            await c.message.edit_text(text, reply_markup=kb([[btn("بازگشت ⊵", f"z:s:{back_to}")]]))
         elif what == "ask":
             pending[chat_id, uid] = (arg, time.time() + 120)
             label = {"name_text": "متن نام", "bio_text": "متن بیو", "addword": "کلمه", "delword": "کلمه"}[arg]
@@ -518,36 +524,7 @@ def setup(core):
             return await c.answer("✵ اطلاعات گروه ریست شد .", show_alert=True)
         await c.answer()
 
-    async def send_link(c, bot, kind):
-        chat_id = c.message.chat.id
-        extra = {"temp": {"expire_date": int(time.time()) + 3600}, "once": {"member_limit": 1},
-                 "approve": {"creates_join_request": True}}.get(kind)
-        photo = None
-        if kind == "photo":
-            photo = (await bot.get_chat(chat_id)).photo
-            if not photo:
-                return await c.answer("در گروه شما هیچ عکسی تنظیم نشده است!", show_alert=True)
-        link = (await bot.create_chat_invite_link(chat_id, **extra)).invite_link if extra \
-            else await main_link(bot, chat_id)
-        note = {"temp": "⏱ لینک موقت (۱ ساعت)", "once": "• لینک یک‌بارمصرف", "approve": "👮 لینک تاییدی"}.get(kind, "🔗 لینک گروه")
-        text = f"{note} :\n{link}"
-        if kind == "photo":
-            data = await bot.download(photo.big_file_id)
-            await bot.send_photo(chat_id, BufferedInputFile(data.read(), "group.jpg"), caption=text)
-        elif kind == "qr":
-            import qrcode
-            buf = io.BytesIO()
-            qrcode.make(link).save(buf, "PNG")
-            await bot.send_photo(chat_id, BufferedInputFile(buf.getvalue(), "qr.png"), caption="🖼 کیوار کد گروه")
-        elif kind == "pv":
-            try:
-                await bot.send_message(c.from_user.id, text)
-            except TelegramAPIError:
-                return await c.answer("اول ربات رو تو پیوی استارت کن.", show_alert=True)
-            return await c.answer("به پیوی ارسال شد.", show_alert=True)
-        else:
-            await bot.send_message(chat_id, text)
-        await c.answer()
+    core.main_link = main_link
 
     # ---------- name / bio timer ----------
     async def stamp(bot, chat_id, c):
@@ -607,6 +584,9 @@ def setup(core):
             return False
         del pending[key]
         value = m.text.strip()
+        if handler := getattr(core, "answers", {}).get(kind):
+            await m.reply(await handler(m, kind, value) or "✅ ذخیره شد.")
+            return True
         if kind in ("addword", "delword"):
             words = set(c["banwords"])
             words = words | {value.lower()} if kind == "addword" else words - {value.lower()}
@@ -710,8 +690,8 @@ def setup(core):
                 await put(chat_id, "nrip_list", data)
                 await m.reply("✅ انجام شد.")
             return True
-        match = re.match(r"^(تنظیم ارشد|عزل ارشد|تنظیم معاون|عزل معاون|معاف جوین|حذف معاف جوین|معاف اد|حذف معاف اد|"
-                         r"سنجاق|حذف سنجاق|رهایی|رفع مسدود|لینک|دریافت لینک|تگ|اطلاعات گروه|پیکربندی|لغو پاکسازی)$", text)
+        match = re.match(r"^(تنظیم ارشد|عزل ارشد|معاف جوین|حذف معاف جوین|معاف اد|حذف معاف اد|"
+                         r"سنجاق|حذف سنجاق|رهایی|لینک|دریافت لینک|تگ|اطلاعات گروه|پیکربندی|لغو پاکسازی)$", text)
         if not match or not await core.sender_is_admin(m, bot):
             return False
         action_ = match[1]
@@ -724,7 +704,7 @@ def setup(core):
             key = "free_join" if "جوین" in action_ else "free_add"
         else:
             key = None
-        if key or action_ in ("سنجاق", "رهایی", "رفع مسدود"):
+        if key or action_ in ("سنجاق", "رهایی"):
             if not target:
                 await m.reply("روی پیام کاربر ریپلای کن.")
                 return True
@@ -738,8 +718,6 @@ def setup(core):
             await bot.unpin_chat_message(chat_id, message_id=reply.message_id if reply else None)
         elif action_ == "رهایی":
             await bot.restrict_chat_member(chat_id, target.id, (await bot.get_chat(chat_id)).permissions)
-            await bot.unban_chat_member(chat_id, target.id, only_if_banned=True)
-        elif action_ == "رفع مسدود":
             await bot.unban_chat_member(chat_id, target.id, only_if_banned=True)
         elif action_ in ("لینک", "دریافت لینک"):
             await m.reply(await main_link(bot, chat_id))
@@ -756,7 +734,7 @@ def setup(core):
         elif action_ == "پیکربندی":
             core.admin_cache.pop(chat_id, None)
         elif action_ == "لغو پاکسازی":
-            await m.reply("پاکسازی در حال اجرایی وجود ندارد.")
+            await m.reply("پاکسازی متوقف شد ." if core.cancel_purge(chat_id) else "پاکسازی در حال اجرایی وجود ندارد .")
             return True
         await m.reply("✅ انجام شد.")
         return True

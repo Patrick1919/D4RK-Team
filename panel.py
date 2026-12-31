@@ -194,20 +194,6 @@ def setup(core):
 
     group = F.chat.type.in_({"group", "supergroup"})
 
-    @router.message(group, F.text.in_({"ترفیع", "عزل"}), F.reply_to_message)
-    async def promote(m: Message, bot: Bot):
-        me = await bot.get_chat_member(m.chat.id, m.from_user.id)
-        if me.status != "creator" or await core.get_locks(m.chat.id) is None:
-            return
-        on = m.text == "ترفیع"
-        try:
-            await bot.promote_chat_member(m.chat.id, m.reply_to_message.from_user.id, can_manage_chat=on,
-                                          can_delete_messages=on, can_restrict_members=on, can_invite_users=on)
-            core.admin_cache.pop(m.chat.id, None)
-            await m.reply("✅ انجام شد.")
-        except TelegramAPIError:
-            await m.reply("ربات دسترسی «افزودن ادمین» لازم داره.")
-
     # ---------- private chat: start menu and owner panel ----------
     ABOUT = {
         "feat": "قفل‌های هوشمند، ضد اسپم و تبلیغ، ضد خیانت، خوشامد، عضویت و اد اجباری، آمار، بازی و نجوا",
@@ -223,10 +209,21 @@ def setup(core):
                  for t, k in (("گروه ربات", "SUPPORT_URL"), ("کانال ربات", "CHANNEL_URL")) if os.getenv(k)]
         return kb(*rows, links)
 
+    LINE = "▁" * 20
+    WELCOME = (
+        "» سلام <b>{name}</b> رفیق!\n\nدنبال یک مدیریت قدرتمند و هوشمند برای گروهت می‌گردی؟\n"
+        "من طراحی شدم تا امنیت گروهت رو تضمین کنم و کارها رو سریع انجام بدم.\n" + LINE + "\n"
+        "• قفل‌های هوشمند محتوا و رسانه\n• ضد تبچی ، ضد فیلتر و ضد ممبر دزد\n"
+        "• شناسایی رسانه نامناسب ( +18 )\n• ضد خیانت و کنترل دقیق دسترسی‌ها\n• حذف ربات‌های تبلیغ‌گر\n" + LINE + "\n"
+        "<b>تمایزها و قابلیت‌ها :</b>\n\n✓ تنظیم دسترسی دلخواه مقام‌داران\n✓ آمار روزانه کاربران\n"
+        "✓ ارسال دقیق گزارشات\n✓ انواع پاکسازی خودکار و دستی\n✓ اد اجباری و عضویت اجباری\n"
+        "✓ خوشامدگویی هوشمند\n✓ پنل مینی‌اپ برای مالک گروه\n" + LINE + "\n"
+        f"<b>درباره {NAME} :</b>\n\n• امنیت شما ، تخصص ماست\n\n"
+        "منو به گروهت اضافه کن ، ادمینم کن و بنویس «نصب» .\n\n【 <b>Coded By D4RK Team</b> 】")
+
     @router.message(CommandStart(), F.chat.type == "private")
     async def start(m: Message):
-        await m.answer(f"» سلام {html.escape(m.from_user.first_name)} رفیق!\n<b>{NAME}</b> مدیریت گروهت رو به عهده می‌گیره.",
-                       reply_markup=start_menu())
+        await m.answer(WELCOME.replace("{name}", html.escape(m.from_user.first_name)), reply_markup=start_menu())
 
     @router.callback_query(F.data.startswith("s:"))
     async def start_buttons(c: CallbackQuery):

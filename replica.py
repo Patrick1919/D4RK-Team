@@ -1,11 +1,13 @@
 """D4RK Team - lock pages laid out button by button like the reference video"""
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import CallbackQuery, InlineKeyboardButton as B, InlineKeyboardMarkup as K
+from aiogram.types import CallbackQuery
+
+from ui import GREEN, RED, btn, kb
 
 # "-" = shown in the video but not implemented yet
 L = lambda s: [tuple(x.split(":")) for x in s.split()]
-MAIN = [L("link:لینک username:یوزرنیم hashtag:هشتگ bot:ربات mention:منشن phone:شماره"),
+MAIN = [L("everything:همه_رسانه‌ها link:لینک username:یوزرنیم hashtag:هشتگ bot:ربات mention:منشن phone:شماره"),
         L("text:متن font:فونت foreign:زبان‌ها persian:فارسی english:انگلیسی reply:ریپلای"),
         L("edittext:ویرایش_متن editmedia:ویرایش_رسانه caption:کپشن location:لوکیشن contact:مخاطب -:فورجی"),
         L("game:بازی -:فیک inline:اینلاین swear:فحش -:پیوی poll:نظرسنجی"),
@@ -15,8 +17,30 @@ MAIN = [L("link:لینک username:یوزرنیم hashtag:هشتگ bot:ربات m
         L("livephoto:لایو_فوتو rich:پیام_غنی -:ری‌اکشن botmsg:پیام_ربات -:متادیتا")]
 MEDIA = [L("allmedia:رسانه_(همه) photo:عکس gif:گیف video:فیلم music:موزیک voice:صدا file:فایل"),
          L("sticker:استیکر animsticker:استیکر_متحرک videonote:فیلم_سلفی premium:پرمیوم story:استوری paid:رسانه_پولی dice:تاس")]
-MODE_PAGES = MAIN[:2] + [MAIN[2], MAIN[3], MAIN[4], MAIN[6]] + [MEDIA[0][1:], MEDIA[1], MAIN[7]]
+MODE_PAGES = [MAIN[0][1:], MAIN[1], MAIN[2], MAIN[3], MAIN[4], MAIN[6], MEDIA[0][1:], MEDIA[1], MAIN[7]]
 NUM = ["اول", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم", "نهم"]
+# everything the "lock all media" switch turns on
+ALL_MEDIA = [k for page in MEDIA for k, _ in page]
+
+
+def toggle_lock(locks, key):
+    """Flip one lock. "everything"/"allmedia" move every media lock together."""
+    if key in ("everything", "allmedia"):
+        if all(k in locks for k in ALL_MEDIA):
+            for k in ALL_MEDIA:
+                locks.pop(k, None)
+        else:
+            for k in ALL_MEDIA:
+                locks.setdefault(k, "delete")
+    elif locks.pop(key, None) is None:
+        locks[key] = "delete"
+    elif key in ALL_MEDIA:
+        locks.pop("allmedia", None)  # otherwise the unlocked kind would still be removed
+    return locks
+
+
+def is_on(locks, key):
+    return all(k in locks for k in ALL_MEDIA) if key == "everything" else key in locks
 
 
 def setup(core):
@@ -37,30 +61,34 @@ def setup(core):
     def lock_page(locks, group, page):
         pages, rows = PAGES[group], []
         for key, label in pages[page]:
-            label, on = label.replace("_", " "), key in locks
+            label, on = label.replace("_", " "), is_on(locks, key)
             if group == "mode":
                 text = f"◂ حالت {label} : {core.MODES[locks[key]] if on else 'غیرفعال'}"
                 data = f"r:m:{group}:{page}:{key}"
             else:
                 text = f"• قفل {label} : {'فعال ✓' if on else 'غیرفعال ✗'}"
                 data = f"r:t:{group}:{page}:{key}"
-            rows.append([B(text=text, callback_data=data, style="success" if on else "danger")])
-        prev, nxt = f"r:p:{group}:{(page - 1) % len(pages)}", f"r:p:{group}:{(page + 1) % len(pages)}"
-        nav = [B(text="► بعدی" if group == "mode" else "► بخش بعدی", callback_data=nxt, style="danger")]
+            rows.append([btn(text, data, GREEN if on else RED)])
+        nav = []
+        if page < len(pages) - 1:
+            nav.append(btn("► بخش بعدی", f"r:p:{group}:{page + 1}"))
         if group == "mode":
-            nav.append(B(text=f"{len(pages)} / {page + 1}", callback_data="noop", style="success"))
-        nav.append(B(text="قبلی ◄" if group == "mode" else "بخش قبلی ◄", callback_data=prev, style="danger"))
+            nav.append(btn(f"{len(pages)} / {page + 1}", "noop", GREEN))
+        if page > 0:
+            nav.append(btn("بخش قبلی ◄", f"r:p:{group}:{page - 1}"))
         rows.append(nav)
-        rows.append([B(text="◀ بازگشت به تنظیمات", callback_data="q:set", style="danger")])
-        return K(inline_keyboard=rows)
+        rows.append([btn("بازگشت ⊵", "q:set")])
+        return kb(rows)
 
     def caption(group, page):
-        return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━━ بخش {NUM[page]} ━━━\n"
+        return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━•── بخش {NUM[page]} ──•━━\n\n"
                 + ("✵ در این بخش می توانید با توجه به آپشن های نمایش داده <b>حذف،اخطار،مسدود،سکوت</b> کنید ."
                    if group == "mode" else
                    "✵ در این بخش می توانید با توجه به آپشن های نمایش داده <b>فعال</b> یا <b>غیرفعال</b> کنید ."))
 
     core.lock_page = lock_page
+    core.toggle_lock = toggle_lock
+    core.is_on = is_on
 
     @router.callback_query(F.data.startswith("r:") | F.data.startswith("p:"))
     async def click(c: CallbackQuery, bot: Bot):
@@ -71,27 +99,38 @@ def setup(core):
         if parts[0] == "p":  # entry buttons from the settings menu
             parts = ["r", "p", parts[1], parts[2]]
         _, act, group, page, *key = parts
-        page, locks = int(page), dict(await core.get_locks(chat_id))
+        locks = dict(await core.get_locks(chat_id))
+        page = min(max(int(page), 0), len(PAGES[group]) - 1)
+        toast = None
         if key:
             key = key[0]
-            if key not in core.ALL:
+            if key != "everything" and key not in core.ALL:
                 return await c.answer("این گزینه هنوز ساخته نشده", show_alert=True)
+            if not await core.allowed(bot, chat_id, c.from_user.id, "locks"):
+                return await c.answer("دسترسی قفل‌های گروه نداری.", show_alert=True)
+            label = next((t for k, t in PAGES[group][page] if k == key), key).replace("_", " ")
             if act == "t":
-                if locks.pop(key, None) is None:
-                    locks[key] = "delete"
+                toggle_lock(locks, key)
+                line = f"قفلِ « {label} » {'فعال' if is_on(locks, key) else 'غیرفعال'} شد ."
+                if key in ("everything", "allmedia"):
+                    toast = f"همه قفل‌های رسانه {'فعال' if is_on(locks, key) else 'غیرفعال'} شد ."
             else:
                 order = list(core.MODES)
                 if key not in locks:
                     locks[key] = order[0]
                 elif locks[key] == order[-1]:
                     del locks[key]
+                    if key in ALL_MEDIA:
+                        locks.pop("allmedia", None)
                 else:
                     locks[key] = order[order.index(locks[key]) + 1]
+                line = f"حالتِ قفلِ « {label} » روی « {core.MODES.get(locks.get(key), 'غیرفعال')} » تنظیم شد ."
             await core.save_locks(chat_id, locks)
+            core.report(bot, c.message.chat, c.from_user, line)
         try:
             await c.message.edit_text(caption(group, page), reply_markup=lock_page(locks, group, page))
         except TelegramAPIError:
             pass
-        await c.answer()
+        await c.answer(toast)
 
     return router

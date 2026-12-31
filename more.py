@@ -350,20 +350,28 @@ def setup(core):
         except (aiohttp.ClientError, KeyError, ValueError):
             await m.reply("هوش مصنوعی جواب نداد.")
 
-    @command(r"^پاکسازی کامل (\d{1,4})$", admin=True)
-    async def full_purge(m, bot, match):
+    core.helper_ready = lambda: all(os.getenv(k) for k in ("HELPER_SESSION", "API_ID", "API_HASH"))
+
+    async def get_helper():
         nonlocal helper
-        session = os.getenv("HELPER_SESSION")
-        if not session:
-            return await m.reply("هلپر تنظیم نشده.")
-        from telethon import TelegramClient
-        from telethon.sessions import StringSession
         if helper is None:
-            helper = TelegramClient(StringSession(session), int(os.environ["API_ID"]), os.environ["API_HASH"])
+            from telethon import TelegramClient
+            from telethon.sessions import StringSession
+            helper = TelegramClient(StringSession(os.environ["HELPER_SESSION"]), int(os.environ["API_ID"]),
+                                    os.environ["API_HASH"])
             await helper.connect()
             await helper.get_dialogs()
-        ids = [x.id async for x in helper.iter_messages(m.chat.id, limit=int(match[1]))]
-        await helper.delete_messages(m.chat.id, ids)
+        return helper
+
+    core.get_helper = get_helper
+
+    @command(r"^پاکسازی کامل (\d{1,4})$", admin=True)
+    async def full_purge(m, bot, match):
+        if not core.helper_ready():
+            return await m.reply("هلپر تنظیم نشده. برای پیام‌های دو روز اخیر: «پاکسازی همه»")
+        client = await get_helper()
+        ids = [x.id async for x in client.iter_messages(m.chat.id, limit=int(match[1]))]
+        await client.delete_messages(m.chat.id, ids)
         await bot.send_message(m.chat.id, f"🧹 {len(ids)} پیام پاک شد.")
 
     return router, middleware, init
