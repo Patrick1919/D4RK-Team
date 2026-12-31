@@ -189,6 +189,7 @@ def setup(core):
         return ("• به بخش تنظیمات پنلی ربات خوش آمدید :\n━━•── پنل ربات ──•━━", kb([
             [btn("مدیریت 👨‍💻", "z:s:manage", GREEN), btn("تنظیمات ⚙️", "z:s:set", GREEN)],
             [btn("پشتیبانی 👮", "h:support"), btn("راهنما 🗒", "h:main")],
+            [btn("آمار و پاکسازی 📊", "a:menu", GREEN)],
             [btn("تنظیمات هوشمند ⚙️", "w:open", GREEN)],
             [btn("بستن پنل", "close")]]))
 
@@ -202,7 +203,7 @@ def setup(core):
         if n == "p1":
             rows = [one("• ضد پورن •", sub("porn")),
                     [btn("• ضدتبچی •", "z:s:tab"), btn("• ضدخیانت •", "z:s:betray")],
-                    [btn("• قفل خودکار •", sub("auto")), btn("• پاکسازی •", sub("clean"))],
+                    one("• قفل خودکار •", sub("auto")),
                     one("• ضد ممبر دزد •", sub("thief"), GREEN), one("• سامانه پیامکی •", sub("sms"), GREEN),
                     [btn("• ضد ریپورت •", sub("report"), GREEN), btn("• ضد سندر", sub("sender"))],
                     one("• خوشامدگویی •", sub("welcome"), GREEN),
@@ -242,7 +243,7 @@ def setup(core):
             return (title("تنظیمات") + "\n✵ در این بخش می توانید با کلیک کردن یکی از دکمه ها تنظیمات ربات قابل اجرا می باشد .",
                     kb([[btn("قفل های اصلی 🛡", "p:main:0")], [btn("قفل های رسانه 🗓", "p:media:0")],
                         [btn("حالت های قفل 🔒", "p:mode:0", GREEN)], [btn("حالت های گروه ⚙️", "z:s:p1", GREEN)],
-                        [btn("پاکسازی 🧹", "c:s:main", GREEN)], [back_main()]]))
+                        [back_main()]]))
         if name in ("p1", "p2"):
             return grid_page(name)
         if name == "manage":
@@ -669,6 +670,7 @@ def setup(core):
                         await act(bot, other_chat, other, c["tab_mode"])
                     except TelegramAPIError:
                         pass
+                await core.count(m.chat.id, "tabchi", user.id)
                 await notice(m, f"🤖 تبچی شناسایی شد: {who(user.id, user.full_name)}", c["tab_clean"])
                 return True
         return False

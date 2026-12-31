@@ -5,14 +5,18 @@ from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Message
 
+from lang import english
 from ui import GREEN, RED, back, btn, kb, title
 
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 
 
 def commands(intro, fa, en=()):
-    text = intro + "\n\n━━ دستورات فارسی ━━\n" + "\n".join(f"• <code>{c}</code>" for c in fa)
-    return text + ("\n\n━━ English ━━\n" + "\n".join(f"• <code>{c}</code>" for c in en) if en else "")
+    """Every screen lists both languages; the English column follows the Persian one when not given."""
+    en = en or [e for e in map(english, fa) if e]
+    text = intro + "\n\n◄ دستورات فارسی :\n\n" + "\n".join(f"🅵 <code>{c}</code>" for c in fa)
+    return text + ("\n\n┄┅━━━━┅┄\n\n◅ دستورات انگلیسی :\n\n" + "\n".join(f"🅴 <code>{c}</code>" for c in en)
+                   if en else "")
 
 
 # page -> (title, text, parent)

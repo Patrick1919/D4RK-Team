@@ -213,8 +213,15 @@ def setup(core):
     async def install(msg: Message, bot: Bot):
         if not await core.sender_is_admin(msg, bot):
             return
-        if await core.get_locks(msg.chat.id) is None:
+        me = await bot.get_chat_member(msg.chat.id, bot.id)
+        if not (getattr(me, "can_delete_messages", False) and getattr(me, "can_restrict_members", False)):
+            return await msg.reply("• ابتدا ربات را با دسترسی «حذف پیام» و «محدود کردن کاربر» ادمین کنید .")
+        first = await core.get_locks(msg.chat.id) is None
+        if first:
             await core.save_locks(msg.chat.id, {})
+        period = (await core.mget(msg.chat.id)).get("statreset", 7)
+        await msg.reply(f"◄ آمار کل گروه بروزرسانی شد !\n• مدت زمان ریست : {period or 'هرگز'}"
+                        f"{' روز' if period else ''}\n{await core.on_install(msg, bot)}")
         await msg.reply("• به بخش نصب ربات خوش آمدید :", reply_markup=install_menu())
 
     @router.callback_query(F.data.startswith("v:"))
@@ -228,7 +235,8 @@ def setup(core):
             if act == "i":
                 if a[0] == "credit":
                     days = max(0, int(((await core.xget(chat_id))["expire"] - time.time()) / 86400))
-                    return await c.answer(f"اعتبار : {days} روز . شارژ توسط مالک ربات : شارژ 30", show_alert=True)
+                    return await c.answer(f"اعتبار : {days} روز . برای تمدید در گروه بنویس «اعتبار» ." if core.subscription()
+                                          else "اعتبار : نامحدود", show_alert=True)
                 if a[0] == "helper":
                     return await c.answer("هلپر با متغیر HELPER_SESSION تنظیم می‌شود ( README ) .", show_alert=True)
                 me = await bot.get_chat_member(chat_id, bot.id)

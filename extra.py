@@ -111,7 +111,7 @@ def setup(core):
         if m.chat.type not in ("group", "supergroup") or await core.get_locks(m.chat.id) is None:
             return await handler(m, data)
         bot, cfg = data["bot"], await get(m.chat.id)
-        if OWNER_ID and os.getenv("SUBSCRIPTION") and cfg["expire"] < time.time():  # subscription ended
+        if await core.expired(m.chat.id):  # subscription ended
             if m.from_user and m.from_user.id == OWNER_ID:
                 return await handler(m, data)
             return
@@ -202,26 +202,12 @@ def setup(core):
         await put(m.chat.id, night=value)
         await m.reply("✅ ذخیره شد.")
 
-    @command(r"^آمار$")
-    async def stats(m, bot, match):
-        rows = await db.run("SELECT name, n FROM stats WHERE chat_id=? AND day=? ORDER BY n DESC",
-                            m.chat.id, today())
-        top = "\n".join(f"{i}. {html.escape(name)}: {n}" for i, (name, n) in enumerate(rows[:10], 1))
-        await m.reply(f"📊 امروز: {sum(n for _, n in rows)} پیام از {len(rows)} نفر\n{top}")
-
     @command(r"^وضعیت$")
     async def status(m, bot, match):
         c = await get(m.chat.id)
-        days = max(0, int((c["expire"] - time.time()) / 86400)) if os.getenv("SUBSCRIPTION") else "نامحدود"
+        days = max(0, int((c["expire"] - time.time()) / 86400)) if core.subscription() else "نامحدود"
         await m.reply(f"فلود: {c['flood']}\nطول: {c['long']}\nاد اجباری: {c['add']}\n"
                       f"عضویت: {c['channel'] or 'خاموش'}\nقفل خودکار: {c['night'] or 'خاموش'}\n"
                       f"فیلترها: {len(c['words'])}\nاعتبار (روز): {days}")
-
-    @router.message(group, F.text.regexp(r"^شارژ (\d{1,4})$").as_("match"))
-    async def charge(m: Message, match: re.Match):
-        if OWNER_ID and m.from_user.id == OWNER_ID and await core.get_locks(m.chat.id) is not None:
-            start = max(time.time(), (await get(m.chat.id))["expire"])
-            await put(m.chat.id, expire=int(start) + int(match[1]) * 86400)
-            await m.reply(f"✅ {match[1]} روز شارژ شد.")
 
     return router, middleware, init

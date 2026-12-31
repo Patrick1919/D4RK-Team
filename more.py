@@ -56,14 +56,6 @@ def setup(core):
     core.drop_cache = drop_cache
     core.later = lambda seconds, fn: later(seconds, fn)
 
-    async def expired(chat_id):
-        owner = int(os.getenv("OWNER_ID", "0"))
-        if not owner or not os.getenv("SUBSCRIPTION"):
-            return False
-        rows = await db.run("SELECT data FROM cfg WHERE chat_id=?", chat_id)
-        return not rows or json.loads(rows[0][0]).get("expire", 0) < time.time()
-
-    core.expired = expired
     fun = re.compile(rf"^({'|'.join(DICE)}|حدس عدد|سنگ کاغذ قیچی|دوز|ربات .+|آمار|راهنما)$", re.S)
     core.is_fun = lambda text: bool(fun.match(text))
     core.SWEAR = [w for w in os.getenv("BAD_WORDS", "کیر,کص,جنده,کونی,مادرجنده").split(",") if w]
@@ -143,7 +135,7 @@ def setup(core):
 
     async def middleware(handler, m: Message, data):
         if (m.chat.type not in ("group", "supergroup") or await core.get_locks(m.chat.id) is None
-                or await expired(m.chat.id)):
+                or await core.expired(m.chat.id)):
             return await handler(m, data)
         bot, cfg, chat_id = data["bot"], await get(m.chat.id), m.chat.id
         try:
@@ -224,7 +216,7 @@ def setup(core):
     def command(pattern, admin=False):
         def wrap(fn):
             async def run(m: Message, bot: Bot, match: re.Match):
-                if await core.get_locks(m.chat.id) is None or await expired(m.chat.id):
+                if await core.get_locks(m.chat.id) is None or await core.expired(m.chat.id):
                     return
                 if not admin or await core.sender_is_admin(m, bot):
                     await fn(m, bot, match)

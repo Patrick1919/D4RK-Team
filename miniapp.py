@@ -211,7 +211,7 @@ def setup(core):
         count = await bot.get_chat_member_count(chat_id)
         return {
             "title": chat.title, "id": str(chat_id), "members": count,
-            "credit": max(0, int((x["expire"] - time.time()) / 86400)) if os.getenv("SUBSCRIPTION") else None,
+            "credit": max(0, int((x["expire"] - time.time()) / 86400)) if core.subscription() else None,
             "link": x.get("invite"),
             "security": round(100 * sum(g[2] for g in goals) / len(goals)),
             "suggest": [{"id": i, "label": label} for i, label, done in goals if not done],

@@ -5,10 +5,12 @@ import asyncio, re, time
 from aiogram import Bot, F, Router
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 from aiogram.exceptions import TelegramAPIError
-from aiogram.methods import (SendAnimation, SendDice, SendDocument, SendMessage, SendPhoto, SendSticker,
+from aiogram.methods import (SendAnimation, SendDice, SendDocument, SendMessage, SendPhoto, SendRichMessage, SendSticker,
                              SendVideo, SendVoice)
 from aiogram.types import CallbackQuery, ChatPermissions, Message
 
+import rich
+from rich import details, p, table
 from ui import GREEN, RED, back, btn, fa, kb, switch, title
 
 KEEP = 48 * 3600
@@ -80,7 +82,7 @@ def setup(core):
         async def __call__(self, make, bot, method):
             result = await make(bot, method)
             if isinstance(method, (SendMessage, SendPhoto, SendDice, SendVideo, SendVoice, SendDocument,
-                                   SendSticker, SendAnimation)) and isinstance(method.chat_id, int) \
+                                   SendSticker, SendAnimation, SendRichMessage)) and isinstance(method.chat_id, int) \
                     and method.chat_id < 0 and await core.get_locks(method.chat_id) is not None:
                 await remember(method.chat_id, result.message_id, bot.id, ["self", "bot"])
                 seconds = (await core.mget(method.chat_id)).get("selfdel", 0)
@@ -200,10 +202,24 @@ def setup(core):
     core.clean_members = clean_members
 
     # ---------- screens ----------
+    async def report(chat_id):
+        counts = []
+        for key, label in KINDS.items():
+            n = len(await select(chat_id, key))
+            if n:
+                counts.append([label, fa(n)])
+        total = len(await select(chat_id))
+        return (p("━━•── پاکسازی ──•━━", "✵ نوع پاکسازی را انتخاب کنید .", f"پیام‌های قابل پاکسازی : {fa(total)} 🧹")
+                + details("به تفکیک نوع 🗂", table(["نوع", "تعداد"], counts) if counts else p("چیزی نیست ."))
+                + details("راهنمای دستورها 📖", table(["فارسی", "English"], [
+                    ["پاکسازی 100", "clean 100"], ["پاکسازی همه", "clean all"], ["پاکسازی عکس", "clean photo"],
+                    ["پاکسازی کاربر", "clean user"], ["لغو پاکسازی", "stopclean"]]))
+                + details("محدودیت تلگرام ⚠️", p("فقط پیام‌های ۴۸ ساعت اخیر قابل حذف هستند .")))
+
     async def screen(chat_id, name):
         c = await core.mget(chat_id)
         if name == "main":
-            return title("پاکسازی", "✵ نوع پاکسازی را انتخاب کنید ."), kb([
+            return await report(chat_id), kb([
                 [btn("• پاکسازی تعدادی پیام 🔢", "c:s:count", GREEN)],
                 [btn("• پاکسازی بر اساس نوع 🗂", "c:s:kind", GREEN)],
                 [btn("• پاکسازی کل پیام‌ها 🧹", "c:ask:all")],
@@ -211,7 +227,7 @@ def setup(core):
                 [btn("• پاکسازی اعضا 👥", "c:s:member", GREEN)],
                 [btn("• پیام‌های ربات 🤖", "c:s:self", GREEN)],
                 [btn("• پاکسازی خودکار ⏱", "c:s:auto", GREEN)],
-                [btn("• لغو پاکسازی ✗", "c:stop")], back("z:s:set")])
+                [btn("• لغو پاکسازی ✗", "c:stop")], back("a:menu")])
         if name == "count":
             rows = [[btn(f"• {fa(n)} پیام", f"c:do:n:{n}", GREEN) for n in COUNTS[i:i + 2]] for i in (0, 2)]
             return title("تعدادی", "✵ عدد دلخواه : «پاکسازی 250»\n✵ پیام‌های یک نفر : روی پیامش ریپلای کن «پاکسازی کاربر»"), \
@@ -250,10 +266,7 @@ def setup(core):
 
     async def edit(c, name):
         text, markup = await screen(c.message.chat.id, name)
-        try:
-            await c.message.edit_text(text, reply_markup=markup)
-        except TelegramAPIError:
-            pass
+        await rich.edit(c, text if name == "main" else text.replace("\n", "<br>"), markup)
 
     @router.callback_query(F.data.startswith("c:"))
     async def click(c: CallbackQuery, bot: Bot):
@@ -292,8 +305,8 @@ def setup(core):
             what = rest[0]
             label = "کل پیام‌ها" if what == "all" else LISTS.get(what[2:]) or MEMBERS[what[2:]]
             back_to = {"a": "main", "l": "list", "m": "member"}[what[0]]
-            await c.message.edit_text(title("تأیید پاکسازی", f"✵ «{label}» پاک شود ؟ این کار برگشت ندارد ."),
-                                      reply_markup=kb([[btn("✗ خیر", f"c:s:{back_to}"),
+            await rich.edit(c, title("تأیید پاکسازی", f"✵ «{label}» پاک شود ؟ این کار برگشت ندارد .").replace("\n", "<br>"),
+                                      kb([[btn("✗ خیر", f"c:s:{back_to}"),
                                                         btn("✓ بله", f"c:yes:{what}", GREEN)]]))
             return await c.answer()
         await c.answer("در حال پاکسازی ...")
@@ -314,8 +327,8 @@ def setup(core):
                 done, error = await clean_members(bot, chat_id, what[2:])
                 label, back_to, result = MEMBERS[what[2:]], "member", error or f"{fa(done)} عضو حذف شد ."
         core.report(bot, chat, c.from_user, f"پاکسازی « {label} » انجام شد : {result}")
-        await c.message.edit_text(title("نتیجه پاکسازی", f"✓ {label}\n{result}"),
-                                  reply_markup=kb([back(f"c:s:{back_to}")]))
+        await rich.edit(c, title("نتیجه پاکسازی", f"✓ {label}\n{result}").replace("\n", "<br>"),
+                        kb([back(f"c:s:{back_to}")]))
 
     group = F.chat.type.in_({"group", "supergroup"})
     words = {v: k for k, v in KINDS.items()} | {"رسانه": "media", "رسانه‌ها": "media", "ربات": "bot"}
@@ -328,7 +341,7 @@ def setup(core):
         arg = match[1]
         if not arg:
             text, markup = await screen(m.chat.id, "main")
-            return core.keep_open(await m.reply(text, reply_markup=markup))
+            return core.keep_open(await rich.send(bot, m.chat.id, text, markup, m.message_id))
         if arg == "کاربر":
             if not m.reply_to_message or not m.reply_to_message.from_user:
                 return await m.reply("روی پیام کاربر ریپلای کن.")

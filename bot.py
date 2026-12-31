@@ -176,18 +176,6 @@ async def start(m: Message):
                    "و بنویس «نصب».")
 
 
-@router.message(GROUP, F.text == "نصب")
-async def install(m: Message, bot: Bot):
-    if not await sender_is_admin(m, bot):
-        return
-    me = await bot.get_chat_member(m.chat.id, bot.id)
-    if not (getattr(me, "can_delete_messages", False) and getattr(me, "can_restrict_members", False)):
-        return await m.reply("اول منو ادمین کن با دسترسی «حذف پیام» و «محدود کردن کاربر».")
-    if await get_locks(m.chat.id) is None:
-        await save_locks(m.chat.id, {})
-    await m.reply(f"✅ <b>{NAME}</b> نصب شد. برای تنظیمات بنویس «پنل».")
-
-
 @router.message(GROUP, F.text == "پنل")
 async def panel(m: Message, bot: Bot):
     if await sender_is_admin(m, bot) and await get_locks(m.chat.id) is not None:
@@ -295,6 +283,7 @@ def build(bot):
     core = sys.modules[__name__]
     dp = Dispatcher()
     import extra, more, mgmt, panel, commands, replica, submenus, members, cleanup, links, helpmenu, miniapp
+    import lang, owner, stats
     extra_router, extra_mw, extra_init = extra.setup(core)
     more_router, more_mw, more_init = more.setup(core)
     mgmt_router, mgmt_mw, mgmt_touch, mgmt_init = mgmt.setup(core)
@@ -304,11 +293,13 @@ def build(bot):
     submenu_router = submenus.setup(core)
     members_router, members_mw, members_init = members.setup(core)
     cleanup_router, message_log, cleanup_init = cleanup.setup(core)
-    for middleware in (message_log, mgmt_mw, panel_mw, more_mw, extra_mw, core.load_white, members_mw):
+    stats_router, track, stats_init = stats.setup(core)
+    owner_router, owner_init = owner.setup(core)
+    for middleware in (track, message_log, mgmt_mw, panel_mw, more_mw, extra_mw, core.load_white, members_mw, lang.middleware):
         dp.message.outer_middleware(middleware)
     dp.edited_message.outer_middleware(core.load_white)
     dp.callback_query.outer_middleware(mgmt_touch)
-    dp.include_routers(mgmt_router, replica_router, links.setup(core), helpmenu.setup(core), miniapp.setup(core),
+    dp.include_routers(owner_router, stats_router, mgmt_router, replica_router, links.setup(core), helpmenu.setup(core), miniapp.setup(core),
                        cleanup_router, members_router, command_router, submenu_router, panel_router, more_router,
                        extra_router, router)
 
@@ -319,6 +310,8 @@ def build(bot):
         await members_init()
         await cleanup_init(bot)
         await mgmt_init(bot)
+        await stats_init(bot)
+        await owner_init(bot)  # last: decorates what the others send
     return dp, init
 
 

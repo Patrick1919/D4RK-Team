@@ -1,10 +1,10 @@
 """D4RK Team - video-style panel, owner panel, extra locks"""
-import asyncio, html, json, os, re, time
+import asyncio, html, os, re
 from datetime import datetime
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import CommandStart
 from aiogram.types import (CallbackQuery, ChatMemberUpdated, InlineKeyboardButton as B,
                            InlineKeyboardMarkup as K, Message)
 
@@ -164,7 +164,7 @@ def setup(core):
         if m.chat.type not in ("group", "supergroup") or await core.get_locks(m.chat.id) is None:
             return await handler(m, data)
         bot, cfg = data["bot"], await core.mget(m.chat.id)
-        if OWNER_ID and os.getenv("SUBSCRIPTION") and (await core.xget(m.chat.id))["expire"] < time.time():
+        if await core.expired(m.chat.id):
             return await handler(m, data)
         try:
             if m.new_chat_members and cfg.get("joinlock"):
@@ -229,7 +229,10 @@ def setup(core):
 
     @router.message(CommandStart(), F.chat.type == "private")
     async def start(m: Message):
-        await m.answer(WELCOME.replace("{name}", html.escape(m.from_user.first_name)), reply_markup=start_menu())
+        markup = start_menu()
+        if m.from_user.id == OWNER_ID:
+            markup.inline_keyboard.insert(0, [B(text="👑 پنل مالک ربات", callback_data="o:home", style="success")])
+        await m.answer(WELCOME.replace("{name}", html.escape(m.from_user.first_name)), reply_markup=markup)
 
     @router.callback_query(F.data.startswith("s:"))
     async def start_buttons(c: CallbackQuery):
@@ -242,63 +245,6 @@ def setup(core):
                 rows.insert(0, [B(text="ارتباط مستقیم", url=f"tg://user?id={OWNER_ID}", style="success")])
             await c.message.edit_text(ABOUT.get(key, "برای خرید با سازنده در ارتباط باش."), reply_markup=kb(*rows))
         await c.answer()
-
-    async def groups_menu():
-        rows = []
-        for (chat_id,) in (await db.run("SELECT chat_id FROM groups ORDER BY chat_id"))[:40]:
-            left = max(0, int(((await core.xget(chat_id))["expire"] - time.time()) / 86400))
-            rows.append([b(f"{chat_id} ({left} روز)", f"o:info:{chat_id}", "primary"),
-                         b("+30", f"o:add:{chat_id}", "success"), b("خروج", f"o:ask:{chat_id}", "danger")])
-        rows.append([b("🔄 آمار", "o:stats", "success")])
-        return kb(*rows)
-
-    @router.message(Command("panel"), F.chat.type == "private", F.from_user.id == OWNER_ID)
-    async def owner(m: Message):
-        await m.answer("👑 پنل مالک\nپیام همگانی: <code>همگانی متن</code>", reply_markup=await groups_menu())
-
-    @router.message(F.chat.type == "private", F.from_user.id == OWNER_ID, F.text.startswith("همگانی "))
-    async def broadcast(m: Message, bot: Bot):
-        sent = 0
-        for (chat_id,) in await db.run("SELECT chat_id FROM groups"):
-            try:
-                await bot.send_message(chat_id, html.escape(m.text[7:]))
-                sent += 1
-            except TelegramAPIError:
-                pass
-            await asyncio.sleep(0.1)
-        await m.answer(f"به {sent} گروه ارسال شد.")
-
-    @router.callback_query(F.data.startswith("o:"))
-    async def owner_buttons(c: CallbackQuery, bot: Bot):
-        if c.from_user.id != OWNER_ID:
-            return await c.answer("فقط مالک")
-        _, action, *rest = c.data.split(":")
-        if action == "stats":
-            groups = (await db.run("SELECT COUNT(*) FROM groups"))[0][0]
-            msgs = (await db.run("SELECT COALESCE(SUM(n),0) FROM stats"))[0][0]
-            return await c.answer(f"گروه‌ها: {groups}\nپیام‌ها: {msgs}", show_alert=True)
-        chat_id = int(rest[0])
-        if action == "info":
-            try:
-                return await c.answer((await bot.get_chat(chat_id)).title, show_alert=True)
-            except TelegramAPIError:
-                return await c.answer("در دسترس نیست", show_alert=True)
-        if action == "ask":
-            await c.message.edit_reply_markup(reply_markup=kb(
-                [b("بله، خارج شو", f"o:leave:{chat_id}", "danger")], [b("انصراف", "o:back:0")]))
-            return await c.answer()
-        if action == "add":
-            expire = max(time.time(), (await core.xget(chat_id))["expire"])
-            await core.xput(chat_id, "expire", int(expire) + 30 * 86400)
-        if action == "leave":
-            try:
-                await bot.leave_chat(chat_id)
-            except TelegramAPIError:
-                pass
-            await db.run("DELETE FROM groups WHERE chat_id=?", chat_id)
-            core.cache.pop(chat_id, None)
-        await c.message.edit_reply_markup(reply_markup=await groups_menu())
-        await c.answer("انجام شد")
 
     @router.chat_member()
     async def activity(ev: ChatMemberUpdated, bot: Bot):

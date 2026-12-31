@@ -157,6 +157,8 @@ def setup(core):
             else:
                 await bot.unban_chat_member(chat_id, user_id, only_if_banned=True)
             await xset(chat_id, "tabchi", user_id, on)
+            if on:
+                await core.count(chat_id, "tabchi", user_id)
         elif action in ("gtabchi", "ungtabchi"):
             on = action == "gtabchi"
             if on:
