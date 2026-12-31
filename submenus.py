@@ -14,6 +14,7 @@ PERMS = {"can_send_messages": "ارسال پیام", "can_send_photos": "ارس�
          "can_send_polls": "نظرسنجی", "can_invite_users": "افزودن عضو", "can_pin_messages": "سنجاق"}
 PORN = {"photo": "عکس", "video": "فیلم", "animation": "گیف", "sticker": "استیکر", "document": "فایل",
         "video_note": "سلفی"}
+LEVELS = {"users": "کاربران", "vip": "ویژه+کاربران", "strict": "سختگیرانه"}
 # anti report: content that gets groups reported. Keyword based; more words can be added per group.
 REPORT = {
     "scam": ("کلاهبرداری و فیشینگ", r"درآمد تضمینی|سود تضمینی|برنده شدی|شماره کارت.{0,20}رمز|رمز دوم|کد تایید.{0,15}بفرست|airdrop|ایردراپ"),
@@ -61,6 +62,12 @@ def setup(core):
                     switch("مواد مخدر", c.get("drug"), "v:t:m:drug"), switch("خشونت", c.get("violence"), "v:t:m:violence")]
             rows += [switch(f"بررسی {label}", key not in c.get("porn_skip", []), f"v:p:m:porn_skip:{key}")
                      for key, label in PORN.items()]
+            strength = 100 - c.get("threshold", 60)
+            level = c.get("porn_level", "users")
+            rows += [[btn(f"• قدرت ضد پورن : {fa(strength)}٪", "noop", GREEN)],
+                     [btn("‹ ۱۰-", "v:s:-10"), btn("‹ ۵-", "v:s:-5"), btn("۵+ ›", "v:s:5"), btn("۱۰+ ›", "v:s:10")],
+                     [btn(f"{'✓ ' if key == level else ''}{label}", f"v:lv:{key}", GREEN if key == level else RED)
+                      for key, label in LEVELS.items()]]
             return title("ضد پورن", note), rows
         if k in ("thief", "sender", "sms", "dellog", "actlog"):
             names = {"thief": ("ضد ممبر دزد", "لینک دعوت گروه‌های دیگر حذف می‌شود ."),
@@ -207,6 +214,7 @@ def setup(core):
             [btn("• تنظیم اعتبار", "v:i:credit"), btn("• نصب خودکار", "v:i:auto")],
             [btn("• افزودن هلپر", "v:i:helper"), btn("• پیکربندی", "v:i:config")],
             [btn("• قابلیت ویژه", "z:s:p1", GREEN)], [btn("• ورود به پنل", "home", GREEN)],
+            [btn("• لینک گروه 🔗", "z:s:link", GREEN)],
             [btn("• بستن ✗", "close")]])
 
     @router.message(F.chat.type.in_({"group", "supergroup"}), F.text == "نصب")
@@ -275,6 +283,13 @@ def setup(core):
                         await put(chat_id, key, new)
                     else:
                         await put(chat_id, key, sorted(set(old or []) ^ {a[2]}))
+                elif act == "s":
+                    k = "porn"
+                    strength = 100 - cfg.get("threshold", 60) + int(a[0])
+                    await core.mput(chat_id, "threshold", 100 - min(95, max(5, strength)))
+                elif act == "lv":
+                    k = "porn"
+                    await core.mput(chat_id, "porn_level", a[0])
                 elif act == "off":
                     key = a[0]
                     k = HOME[key]

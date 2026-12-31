@@ -108,25 +108,55 @@ def setup(core):
 
     async def is_porn(m, bot, cfg):
         user, secret = os.getenv("SIGHTENGINE_USER"), os.getenv("SIGHTENGINE_SECRET")
+        st = m.sticker
         media = m.photo[-1] if m.photo else next(
-            (x.thumbnail for x in (m.sticker, m.video, m.animation, m.document, m.video_note)
+            (x.thumbnail for x in (st, m.video, m.animation, m.document, m.video_note)
              if x and x.thumbnail), None)
+        if not media and st and not (st.is_animated or st.is_video):
+            media = st
         if not (user and secret and media):
             return False
         buf = await bot.download(media)
         form = aiohttp.FormData({"models": "nudity-2.1,recreational_drug,violence", "api_user": user, "api_secret": secret})
         form.add_field("media", buf.read(), filename="m.jpg")
-        async with aiohttp.ClientSession() as s:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as s:
             async with s.post("https://api.sightengine.com/1.0/check.json", data=form) as r:
                 res = await r.json()
-        limit = cfg.get("threshold", 60) / 100
-        n = res.get("nudity", {})
-        scores = [n.get(k, 0) for k in ("sexual_activity", "sexual_display", "erotica")]
+        if res.get("status") != "success":
+            core.log.warning("sightengine: %s", res.get("error"))
+            return False
+        scores = [0]
+        if cfg.get("porn"):
+            n = res.get("nudity", {})
+            scores += [n.get(k, 0) for k in ("sexual_activity", "sexual_display", "erotica")]
         if cfg.get("drug"):
             scores.append(res.get("recreational_drug", {}).get("prob", 0))
         if cfg.get("violence"):
             scores.append(res.get("violence", {}).get("prob", 0))
-        return max(scores) > limit
+        return max(scores) > cfg.get("threshold", 60) / 100
+
+    async def porn_applies(m, bot, cfg):
+        """users: regular members / vip: + VIPs / strict: + admins (owners and anonymous admins exempt)."""
+        level = cfg.get("porn_level", "users")
+        if m.sender_chat:
+            return m.sender_chat.id != m.chat.id and not m.is_automatic_forward
+        if not m.from_user:
+            return False
+        uid = m.from_user.id
+        if level == "strict":
+            return not await core.is_owner(bot, m.chat.id, uid)
+        if await core.sender_is_admin(m, bot):
+            return False
+        return level == "vip" or uid not in (await core.xget(m.chat.id))["vip"]
+
+    async def check_porn(m, bot, cfg):
+        if not any(cfg.get(k) for k in ("porn", "drug", "violence")):
+            return False
+        kind = next((k for k in ("photo", "video", "animation", "sticker", "video_note", "document")
+                     if getattr(m, k)), None)  # a GIF also has .document, so take the first match only
+        if not kind or kind in cfg.get("porn_skip", []) or not await porn_applies(m, bot, cfg):
+            return False
+        return await is_porn(m, bot, cfg)
 
     async def give_up(bot, msg, user_id):
         chat_id = msg.chat.id
@@ -147,6 +177,8 @@ def setup(core):
             return await handler(m, data)
         bot, cfg, chat_id = data["bot"], await get(m.chat.id), m.chat.id
         try:
+            if await check_porn(m, bot, cfg):
+                return await m.delete()
             if m.new_chat_members and cfg.get("captcha"):
                 for u in m.new_chat_members:
                     suspicious = not u.username or not u.last_name
@@ -179,12 +211,9 @@ def setup(core):
                         if mode != "delete":
                             await m.answer(f"⛔️ {who(m.from_user)} تبلیغ گروه دیگه: {mode}")
                     return
-                if (cfg.get("porn") and not any(getattr(m, k) for k in cfg.get("porn_skip", []))
-                        and await is_porn(m, bot, cfg)):
-                    return await m.delete()
             if cfg.get("temp") and (m.photo or m.video or m.animation or m.document or m.sticker):
                 later(cfg["temp"] * 60, m.delete)
-        except (TelegramAPIError, aiohttp.ClientError) as e:
+        except (TelegramAPIError, aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
             core.log.warning("guard failed in %s: %s", chat_id, e)
         return await handler(m, data)
 

@@ -103,7 +103,7 @@ def setup(core):
     async def role_of(bot, chat_id, user_id):
         member = await bot.get_chat_member(chat_id, user_id)
         x = await core.xget(chat_id)
-        if member.status == "creator" or user_id in x.get("owners", []):
+        if member.status == "creator" or user_id in x.get("owners", []) or (OWNER_ID and user_id == OWNER_ID):
             return "مالک"
         if user_id in x.get("deputies", []) or user_id in x.get("seniors", []):
             return "معاون"

@@ -70,7 +70,8 @@ def setup(core):
         chat_id, uid = c.message.chat.id, c.from_user.id
         if not await core.is_admin(bot, chat_id, uid) or await core.get_locks(chat_id) is None:
             return await c.answer("کاربر عزیز اشتباه میزنی :(", show_alert=True)
-        if not (await core.allowed(bot, chat_id, uid, "link") and await core.allowed(bot, chat_id, uid, "panel")):
+        if not (await core.allowed(bot, chat_id, uid, "link")
+                and (not c.data.startswith("l:jr:") or await core.allowed(bot, chat_id, uid, "panel"))):
             return await c.answer("دسترسی دریافت لینک نداری.", show_alert=True)
         _, kind, *arg = c.data.split(":")
         name = html.escape(c.message.chat.title or "")

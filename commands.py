@@ -53,9 +53,7 @@ def setup(core):
                 if not await core.sender_is_admin(m, bot):
                     return
                 if level == "owner":
-                    member = await bot.get_chat_member(m.chat.id, m.from_user.id)
-                    if member.status != "creator" and m.from_user.id not in (
-                            await core.xget(m.chat.id)).get("owners", []):
+                    if not await core.is_owner(bot, m.chat.id, m.from_user.id):
                         return await m.reply("فقط مالک گروه")
                 try:
                     await fn(m, bot, match)
