@@ -105,6 +105,7 @@ def setup(core):
                 await m.answer(f"{mention(user)} برای پیام دادن {cfg['add'] - done} نفر اد کن.")
                 return "اد اجباری انجام نشده"
         if cfg["long"] and len(text) > cfg["long"]:
+            await core.removed(m, bot, f"پیام بیش از {cfg['long']} کاراکتر")
             await core.punish(m, bot, cfg.get("longmode") or "delete")
             return False
         low = text.lower()
@@ -117,6 +118,7 @@ def setup(core):
                 q.popleft()
             if len(q) > cfg["flood"]:
                 q.clear()
+                await core.removed(m, bot, f"ارسال رگباری بیش از {cfg['flood']} پیام در ۱۰ ثانیه ( فلود )")
                 await core.punish(m, bot, cfg.get("floodmode") or "mute")
                 return False
         return False
