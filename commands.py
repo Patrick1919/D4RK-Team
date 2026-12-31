@@ -152,9 +152,10 @@ def setup(core):
             return await ok(m)
         await m.reply("\n".join("@" + t for t in (await core.xget(m.chat.id)).get("white", [])) or "خالیه.")
 
-    @command(r"^(نجوا گروه|بازی) (فعال|غیرفعال)$")
+    @command(r"^(نجوا گروه|بازی|اعلام حذف) (فعال|غیرفعال)$")
     async def toggles(m, bot, match):
-        await core.mput(m.chat.id, "games" if match[1] == "بازی" else "whisper", match[2] == "فعال")
+        key = {"بازی": "games", "نجوا گروه": "whisper", "اعلام حذف": "delnotice"}[match[1]]
+        await core.mput(m.chat.id, key, match[2] == "فعال")
         await ok(m)
 
     return router

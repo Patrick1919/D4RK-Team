@@ -64,14 +64,28 @@ def setup(core):
         except TelegramAPIError:
             pass
 
+    async def removed(m, bot, reason):
+        """Says whose message went and why, then tidies that notice away after a while."""
+        if not (await get(m.chat.id)).get("delnotice", True):
+            return
+        user = m.from_user
+        label = mention(user) if user else html.escape(m.sender_chat.title if m.sender_chat else "?")
+        try:
+            notice = await bot.send_message(m.chat.id, f"🗑 پیام {label} حذف شد\n• دلیل : {html.escape(reason)}")
+        except TelegramAPIError:
+            return
+        core.later(20, notice.delete)
+
+    core.removed = removed
+
     async def violation(m, cfg, bot):
-        """Returns True when the message must be removed."""
+        """Returns the reason when the message must be removed, otherwise False."""
         user, text = m.from_user, core.text_of(m)
         night = cfg["night"]
         if night:
             start, end, hour = *night, datetime.now(TEHRAN).hour
             if (start <= hour < end) if start < end else (hour >= start or hour < end):
-                return True
+                return "قفل خودکار ساعتی"
         if m.sender_chat:
             return False
         if cfg["channel"] and user.id not in cfg.get("free_join", []):
@@ -81,7 +95,7 @@ def setup(core):
                     await m.answer((cfg.get("jointext") or "{name} اول عضو کانال شو.").replace(
                         "{name}", mention(user)).replace("{gpname}", html.escape(m.chat.title or ""))
                         + f"\n{cfg['channel']}")
-                    return True
+                    return "عضو نبودن در کانال اجباری"
             except TelegramAPIError:
                 pass
         if cfg["add"] and user.id not in cfg.get("free_add", []):
@@ -89,13 +103,13 @@ def setup(core):
             done = rows[0][0] if rows else 0
             if done < cfg["add"]:
                 await m.answer(f"{mention(user)} برای پیام دادن {cfg['add'] - done} نفر اد کن.")
-                return True
+                return "اد اجباری انجام نشده"
         if cfg["long"] and len(text) > cfg["long"]:
             await core.punish(m, bot, cfg.get("longmode") or "delete")
             return False
         low = text.lower()
         if user.id not in cfg.get("wordfree", []) and any(w in low for w in cfg["words"]):
-            return True
+            return "کلمه‌ی ممنوعه"
         if cfg["flood"]:
             q, now = hits[m.chat.id, user.id], time.time()
             q.append(now)
@@ -144,7 +158,9 @@ def setup(core):
         if not m.is_automatic_forward and user and not await core.sender_is_admin(m, bot):
             if user.id not in cfg["vip"] or (await core.mget(m.chat.id)).get("limit_vip"):
                 try:
-                    if await violation(m, cfg, bot):
+                    reason = await violation(m, cfg, bot)
+                    if reason:
+                        await core.removed(m, bot, reason)
                         return await delete(m)
                 except TelegramAPIError as e:
                     core.log.warning("protection failed in %s: %s", m.chat.id, e)

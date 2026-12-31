@@ -56,19 +56,26 @@ def setup(core):
         """Returns (text, rows); the back button is added by the caller."""
         x, c = await state(chat_id)
         if k == "porn":
+            from datetime import datetime
             ready = os.getenv("SIGHTENGINE_USER") and os.getenv("SIGHTENGINE_SECRET")
-            note = "" if ready else "⚠️ برای تشخیص تصویر باید SIGHTENGINE_USER و SIGHTENGINE_SECRET تنظیم شود ."
-            rows = [switch("وضعیت ضد پورن", c.get("porn"), "v:t:m:porn"),
-                    switch("مواد مخدر", c.get("drug"), "v:t:m:drug"), switch("خشونت", c.get("violence"), "v:t:m:violence")]
-            rows += [switch(f"بررسی {label}", key not in c.get("porn_skip", []), f"v:p:m:porn_skip:{key}")
-                     for key, label in PORN.items()]
+            note = ("✵ ضد پورن روی عکس ، فیلم ، گیف ، استیکر و سلفی کار می‌کند ."
+                    if ready else "⚠️ برای تشخیص تصویر باید SIGHTENGINE_USER و SIGHTENGINE_SECRET تنظیم شود .")
+            today = datetime.now(core.TEHRAN).strftime("%Y-%m-%d")
+            blocked = (await core.db.run("SELECT COALESCE(SUM(n),0) FROM daystats WHERE chat_id=? AND key='porn' "
+                                         "AND day=?", chat_id, today))[0][0]
             strength = 100 - c.get("threshold", 60)
             level = c.get("porn_level", "users")
-            rows += [[btn(f"• قدرت ضد پورن : {fa(strength)}٪", "noop", GREEN)],
-                     [btn("‹ ۱۰-", "v:s:-10"), btn("‹ ۵-", "v:s:-5"), btn("۵+ ›", "v:s:5"), btn("۱۰+ ›", "v:s:10")],
-                     [btn(f"{'✓ ' if key == level else ''}{label}", f"v:lv:{key}", GREEN if key == level else RED)
-                      for key, label in LEVELS.items()]]
-            return title("ضد پورن", note), rows
+            rows = [switch("وضعیت ضد پورن", c.get("porn"), "v:t:m:porn"),
+                    [btn(f"• قدرت تشخیص : {fa(strength)}٪", "noop", GREEN)],
+                    [btn("‹ ۱۰-", "v:s:-10"), btn("‹ ۵-", "v:s:-5"), btn("۵+ ›", "v:s:5"), btn("۱۰+ ›", "v:s:10")],
+                    [btn(f"{'✓ ' if key == level else ''}{label}", f"v:lv:{key}", GREEN if key == level else RED)
+                     for key, label in LEVELS.items()],
+                    [btn(f"• امروز حذف شده : {fa(blocked)}", "noop", GREEN if blocked else RED)],
+                    switch("مواد مخدر", c.get("drug"), "v:t:m:drug"),
+                    switch("خشونت", c.get("violence"), "v:t:m:violence")]
+            rows += [switch(f"بررسی {label}", key not in c.get("porn_skip", []), f"v:p:m:porn_skip:{key}")
+                     for key, label in PORN.items()]
+            return title("ضد پورن", note + "\n✵ بالاتر = سخت‌گیرتر . کاربران : همه ، ویژه : ویژه‌ها هم ، سختگیرانه : مدیران هم .") , rows
         if k in ("thief", "sender", "sms", "dellog", "actlog"):
             names = {"thief": ("ضد ممبر دزد", "لینک دعوت گروه‌های دیگر حذف می‌شود ."),
                      "sender": ("ضد سندر", "پیام از طرف کانال‌ها حذف می‌شود ."),

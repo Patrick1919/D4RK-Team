@@ -6,8 +6,7 @@ import aiohttp
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import (CallbackQuery, ChatMemberUpdated, ChatPermissions, InlineKeyboardButton as B,
-                           InlineKeyboardMarkup as K, InlineQuery, InlineQueryResultArticle,
-                           InputTextMessageContent, Message)
+                           InlineKeyboardMarkup as K, Message)
 
 SWITCHES = {"ضد تبچی": "captcha", "ضد ممبر دزد": "thief", "ضد خیانت": "betray", "ضد سندر": "sender",
             "ضد پورن": "porn", "حذف سرویس": "service", "بازی": "games", "هوش مصنوعی": "ai",
@@ -15,7 +14,7 @@ SWITCHES = {"ضد تبچی": "captcha", "ضد ممبر دزد": "thief", "ضد �
 HELP = ("<b>روشن/خاموش</b> + نام: " + "، ".join(SWITCHES) +
         "\n<code>رسانه موقت 10</code> (دقیقه، 0 = خاموش)\n<b>بازی:</b> تاس، دارت، بولینگ، فوتبال، بسکتبال، "
         "اسلات، حدس عدد، سنگ کاغذ قیچی، دوز\n<b>هوش مصنوعی:</b> <code>ربات سوال</code>\n"
-        "<b>نجوا:</b> <code>@یوزرنیم_ربات متن @گیرنده</code>\n<b>هلپر:</b> <code>پاکسازی کامل 500</code>")
+        "<b>نجوا:</b> ریپلای روی کاربر و بنویس «نجوا» ، بعد متن را در پیوی ربات بفرست\n<b>هلپر:</b> <code>پاکسازی کامل 500</code>")
 NO_SEND = ChatPermissions(can_send_messages=False)
 DICE = {"تاس": "🎲", "دارت": "🎯", "بولینگ": "🎳", "فوتبال": "⚽", "بسکتبال": "🏀", "اسلات": "🎰"}
 RPS = ["🪨", "📄", "✂️"]
@@ -170,6 +169,9 @@ def setup(core):
         bot, cfg, chat_id = data["bot"], await get(m.chat.id), m.chat.id
         try:
             if await check_porn(m, bot, cfg):
+                if m.from_user:
+                    await core.count(m.chat.id, "porn", m.from_user.id, m.from_user.full_name)
+                await core.removed(m, bot, "تصویر یا فیلم نامناسب ( ضد پورن )")
                 return await m.delete()
             if m.new_chat_members and cfg.get("captcha"):
                 for u in m.new_chat_members:
@@ -335,27 +337,6 @@ def setup(core):
             else:
                 await c.message.edit_reply_markup(reply_markup=grid(b))
         await c.answer()
-
-    @router.inline_query()
-    async def whisper(q: InlineQuery):
-        match = re.match(r"(?s)^(.{1,190}?)\s+@(\w{4,})$", q.query.strip())
-        if not match:
-            return await q.answer([], cache_time=1)
-        key = f"{q.from_user.id}-{q.id}"[-50:]
-        await db.run("INSERT OR REPLACE INTO whisper VALUES(?,?,?,?)", key, q.from_user.id,
-                     match[2].lower(), match[1])
-        await q.answer([InlineQueryResultArticle(
-            id="1", title=f"نجوا برای @{match[2]}",
-            input_message_content=InputTextMessageContent(message_text=f"🤫 نجوا برای @{match[2]}"),
-            reply_markup=K(inline_keyboard=[[B(text="خواندن", callback_data=f"w:{key}")]]))],
-            cache_time=1, is_personal=True)
-
-    @router.callback_query(F.data.startswith("w:"))
-    async def read_whisper(c: CallbackQuery):
-        rows = await db.run("SELECT sender, target, body FROM whisper WHERE id=?", c.data[2:])
-        if rows and (c.from_user.id == rows[0][0] or (c.from_user.username or "").lower() == rows[0][1]):
-            return await c.answer(rows[0][2], show_alert=True)
-        await c.answer("این نجوا برای تو نیست", show_alert=True)
 
     @command(r"(?s)^ربات (.+)$")
     async def ai(m, bot, match):

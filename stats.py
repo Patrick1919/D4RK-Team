@@ -173,16 +173,16 @@ def setup(core):
 
     async def whisper_screen(bot, chat_id):
         on = (await core.mget(chat_id)).get("whisper", True)
-        username = (await bot.me()).username
-        body = (p("━━•── نجوا ──•━━", "✵ پیامی که فقط گیرنده و خودت می‌توانید بخوانید .")
-                + table(["وضعیت", "حالت"], [["نجوا در گروه", "فعال ✓" if on else "غیرفعال ✗"]])
-                + details("روش ارسال ✉️", p("در کادر پیام بنویس :",
-                                            f"<code>@{username} متن پیام @گیرنده</code>",
-                                            "یا روی پیام کاربر ریپلای کن و بنویس «نجوا» ."), open=True)
-                + details("نکته‌ها 💡", p("متن حداکثر ۱۹۰ کاراکتر است .",
-                                         "بعد از خوانده شدن، زیر پیام «خوانده شد» می‌آید .")))
+        sent, peeks_n = await core.whisper_stats(chat_id)
+        body = (p("━━•── نجوا ──•━━", "✵ نجوا در پیوی ربات نوشته می‌شود و گروه فقط کارت آن را نشان می‌دهد .")
+                + table(["مورد", "مقدار"], [["نجوا در گروه", "فعال ✓" if on else "غیرفعال ✗"],
+                                            ["نجواهای امروز", fa(sent)], ["فضولی‌های کل", fa(peeks_n)]])
+                + details("روش ارسال ✉️", p("۱. در گروه روی پیام کاربر ریپلای کن و بنویس «نجوا» .",
+                                            "۲. روی «نوشتن نجوا» بزن و متن را در پیوی ربات بفرست .",
+                                            "گیرنده می‌تواند ببیند ، پاسخ دهد یا فقط کارت را ببیند ."), True)
+                + details("دکمه‌های کارت 🎛", p("👁 مشاهده : فقط فرستنده و گیرنده .",
+                                              "🔁 ارسال مجدد ، 🗑 حذف ، 🕵 فضول‌ها : فقط فرستنده .")))
         return body, kb([
-            [btn("• نوشتن نجوا ✉️", style=GREEN, switch_inline_query_current_chat="")],
             [btn(f"• نجوا گروه : {'فعال ✓' if on else 'غیرفعال ✗'}", "a:wtoggle", GREEN if on else RED)],
             [btn("→ بازگشت", "a:menu", None)]])
 
@@ -231,20 +231,6 @@ def setup(core):
         sent = await rich.send(bot, m.chat.id, body, markup, m.message_id)
         if total:
             core.keep_open(sent)
-
-    @router.message(group, F.text == "نجوا")
-    async def whisper(m: Message, bot: Bot):
-        if await core.get_locks(m.chat.id) is None or not (await core.mget(m.chat.id)).get("whisper", True):
-            return
-        reply = m.reply_to_message
-        if reply and reply.from_user and reply.from_user.username:
-            return await m.reply(f"• نجوا برای {who(reply.from_user.id, reply.from_user.first_name)} :", reply_markup=kb([
-                [btn("• نوشتن نجوا ✉️", style=GREEN,
-                     switch_inline_query_current_chat=f"پیام @{reply.from_user.username}")]]))
-        body, markup = await whisper_screen(bot, m.chat.id)
-        if not await core.sender_is_admin(m, bot):  # members get the guide, not the switches
-            markup = kb(markup.inline_keyboard[:1])
-        await rich.send(bot, m.chat.id, body, markup, m.message_id)
 
     @router.callback_query(F.data.startswith("a:"))
     async def click(c: CallbackQuery, bot: Bot):
