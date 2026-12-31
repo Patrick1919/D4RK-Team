@@ -25,6 +25,7 @@ def setup(core):
                      "reply_of TEXT)")
         await db.run("CREATE TABLE IF NOT EXISTS wh_peek(id TEXT, uid INTEGER, name TEXT, ts INTEGER, "
                      "PRIMARY KEY(id, uid))")
+        await db.run("CREATE TABLE IF NOT EXISTS wh_seen(id TEXT PRIMARY KEY, uid INTEGER, name TEXT, ts INTEGER)")
 
     async def enabled(chat_id):
         return (await core.mget(chat_id)).get("whisper", True)
@@ -32,6 +33,10 @@ def setup(core):
     async def load(wid):
         rows = await db.run(f"SELECT {COLS} FROM wh WHERE id=?", wid)
         return dict(zip(COLS.split(", "), rows[0])) if rows else None
+
+    async def seen(wid):
+        rows = await db.run("SELECT name, ts FROM wh_seen WHERE id=?", wid)
+        return rows[0] if rows else None
 
     async def peeks(wid):
         return await db.run("SELECT name, ts FROM wh_peek WHERE id=? ORDER BY ts", wid)
@@ -42,23 +47,41 @@ def setup(core):
         except TelegramAPIError:
             return str(uid)
 
-    def card_text(w):
+    def card_text(w, seen_row):
+        if seen_row:
+            status = f"✓ دیده شد توسط {who(w['target'], w['target_name'])} ( {datetime.fromtimestamp(seen_row[1], core.TEHRAN):%H:%M} )"
+        else:
+            status = "👁 هنوز دیده نشده"
         return ("🤫 <b>نجوا</b>\n"
                 f"• از : {who(w['sender'], w['sender_name'])}\n"
-                f"• برای : {who(w['target'], w['target_name'])}\n\n"
-                "✵ فقط فرستنده و گیرنده متن را می‌بینند .")
+                f"• برای : {who(w['target'], w['target_name'])}\n"
+                f"• وضعیت : {status}\n\n"
+                "✵ گیرنده فقط یک بار می‌تواند متن را ببیند .")
 
-    def card_markup(w, username):
+    def card_markup(w, username, seen_row):
         wid = w["id"]
+        view = (btn("✓ دیده شد", f"nj:x:{wid}", GREEN) if seen_row
+                else btn("• مشاهده نجوا 👁 ( یک بار )", f"nj:v:{wid}", BLUE))
         return kb([
-            [btn("• مشاهده نجوا 👁", f"nj:v:{wid}", BLUE)],
+            [view],
             [btn("↩️ پاسخ به نجوا", style=GREEN, url=f"https://t.me/{username}?start=wr_{wid}")],
             [btn("🔁 ارسال مجدد", f"nj:s:{wid}"), btn("🗑 حذف", f"nj:d:{wid}", RED),
              btn("🕵 فضول‌ها", f"nj:p:{wid}")]])
 
     async def post(bot, w):
         username = (await bot.me()).username
-        return await bot.send_message(w["chat_id"], card_text(w), reply_markup=card_markup(w, username))
+        seen_row = await seen(w["id"])
+        return await bot.send_message(w["chat_id"], card_text(w, seen_row),
+                                      reply_markup=card_markup(w, username, seen_row))
+
+    async def refresh(bot, w):
+        username = (await bot.me()).username
+        seen_row = await seen(w["id"])
+        try:
+            await bot.edit_message_text(card_text(w, seen_row), chat_id=w["chat_id"], message_id=w["msg_id"],
+                                        reply_markup=card_markup(w, username, seen_row))
+        except TelegramAPIError:
+            pass
 
     def tidy_later(msg, seconds=20):
         async def run():
@@ -149,8 +172,17 @@ def setup(core):
         w, uid = await load(wid), c.from_user.id
         if not w or not w["msg_id"]:
             return await c.answer("این نجوا حذف شده .", show_alert=True)
+        if act == "x":  # the « seen » button does nothing but say so
+            return await c.answer("این نجوا قبلاً توسط گیرنده دیده شده .", show_alert=True)
         if act == "v":
-            if uid in (w["sender"], w["target"]):
+            if uid == w["sender"]:
+                return await c.answer(w["body"], show_alert=True)
+            if uid == w["target"]:
+                if await seen(wid):
+                    return await c.answer("این نجوا یک بار دیده شده و دیگر قابل مشاهده نیست .", show_alert=True)
+                await db.run("INSERT INTO wh_seen VALUES(?,?,?,?)", wid, uid, c.from_user.full_name,
+                             int(time.time()))
+                await refresh(bot, w)
                 return await c.answer(w["body"], show_alert=True)
             await db.run("INSERT OR REPLACE INTO wh_peek VALUES(?,?,?,?)", wid, uid, c.from_user.full_name,
                          int(time.time()))
