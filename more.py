@@ -1,5 +1,5 @@
 """D4RK Team - guards, games, whisper, porn filter, AI, SMS, helper account"""
-import asyncio, html, json, os, random, re, time
+import asyncio, base64, html, json, os, random, re, time
 from collections import OrderedDict, defaultdict, deque
 
 import aiohttp
@@ -126,10 +126,11 @@ def setup(core):
             porn_cache.move_to_end(key)
             return hit[1]
         buf = await bot.download(media)
-        form = aiohttp.FormData({"models": "nudity-2.1,recreational_drug,violence",
+        raw = buf.getvalue()
+        form = aiohttp.FormData({"models": "nudity-2.1,recreational_drug,violence,weapon,gore-2.0",
                                  "api_user": os.getenv("SIGHTENGINE_USER"),
                                  "api_secret": os.getenv("SIGHTENGINE_SECRET")})
-        form.add_field("media", buf.read(), filename="v.mp4" if video else "m.jpg")
+        form.add_field("media", raw, filename="v.mp4" if video else "m.jpg")
         if session["s"] is None or session["s"].closed:
             session["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
         url = ("https://api.sightengine.com/1.0/video/check-sync.json" if video
@@ -139,10 +140,28 @@ def setup(core):
         if res.get("status") != "success":
             core.log.warning("sightengine: %s", res.get("error"))
             return None  # not cached: the next message tries again
+        if not video and os.getenv("GOOGLE_VISION_KEY"):
+            res["vision"] = await vision(raw)  # a second service: pictures only
         porn_cache[key] = (time.time(), res)
         while len(porn_cache) > 5000:
             porn_cache.popitem(last=False)
         return res
+
+    LIKELY = {"VERY_UNLIKELY": 0, "UNLIKELY": 0.2, "POSSIBLE": 0.5, "LIKELY": 0.8, "VERY_LIKELY": 1.0}
+
+    async def vision(raw):
+        """Google Cloud Vision SafeSearch: adult, violence and racy as 0..1. Any failure just gives nothing."""
+        body = {"requests": [{"image": {"content": base64.b64encode(raw).decode()},
+                              "features": [{"type": "SAFE_SEARCH_DETECTION"}]}]}
+        try:
+            async with session["s"].post("https://vision.googleapis.com/v1/images:annotate",
+                                         params={"key": os.getenv("GOOGLE_VISION_KEY")}, json=body) as r:
+                data = await r.json()
+            ann = (data.get("responses") or [{}])[0].get("safeSearchAnnotation") or {}
+            return {k: LIKELY.get(ann.get(k.upper(), "VERY_UNLIKELY"), 0) for k in ("adult", "violence", "racy")}
+        except Exception as e:  # noqa: BLE001 - a dead second service must not stop the first one
+            core.log.warning("vision: %s", e)
+            return {}
 
     def frames_of(res):
         data = res.get("data")
@@ -164,6 +183,15 @@ def setup(core):
                 scores.append(frame.get("recreational_drug", {}).get("prob", 0))
             if cfg.get("violence"):
                 scores.append(frame.get("violence", {}).get("prob", 0))
+            if cfg.get("weapon"):
+                scores.append(frame.get("weapon", {}).get("prob", 0))
+            if cfg.get("gore"):
+                scores.append(frame.get("gore", {}).get("prob", 0))
+            extra = res.get("vision") or {}  # the second service's picture verdict
+            if cfg.get("porn"):
+                scores.append(extra.get("adult", 0))
+            if cfg.get("violence"):
+                scores.append(extra.get("violence", 0))
             if max(scores) > limit:
                 return True
         return False
@@ -194,7 +222,7 @@ def setup(core):
     async def check_porn(m, bot, cfg):
         if cfg.get("porn_expire", 0) < time.time():  # anti-porn is charged on its own
             return False
-        if not any(cfg.get(k) for k in ("porn", "drug", "violence")):
+        if not any(cfg.get(k) for k in ("porn", "drug", "violence", "weapon", "gore")):
             return False
         kind = next((k for k in ("photo", "video", "animation", "sticker", "video_note", "document")
                      if getattr(m, k)), None)  # a GIF also has .document, so take the first match only

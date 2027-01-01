@@ -72,7 +72,9 @@ def setup(core):
                      for key, label in LEVELS.items()],
                     [btn(f"• امروز حذف شده : {fa(blocked)}", "noop", GREEN if blocked else RED)],
                     switch("مواد مخدر", c.get("drug"), "v:t:m:drug"),
-                    switch("خشونت", c.get("violence"), "v:t:m:violence")]
+                    switch("خشونت", c.get("violence"), "v:t:m:violence"),
+                    switch("سلاح", c.get("weapon"), "v:t:m:weapon"),
+                    switch("خون‌ریزی", c.get("gore"), "v:t:m:gore")]
             rows += [switch(f"بررسی {label}", key not in c.get("porn_skip", []), f"v:p:m:porn_skip:{key}")
                      for key, label in PORN.items()]
             return title("ضد پورن", note + "\n✵ بالاتر = سخت‌گیرتر . کاربران : همه ، ویژه : ویژه‌ها هم ، سختگیرانه : مدیران هم .") , rows
@@ -178,7 +180,8 @@ def setup(core):
         return title("تنظیمات"), []
 
     # which screen each stored setting belongs to
-    HOME = {"porn": "porn", "drug": "porn", "violence": "porn", "porn_skip": "porn", "thief": "thief",
+    HOME = {"porn": "porn", "drug": "porn", "violence": "porn", "weapon": "porn", "gore": "porn",
+            "porn_skip": "porn", "thief": "thief",
             "thiefmode": "thief", "sender": "sender", "sms": "sms", "dellog": "dellog", "actlog": "actlog",
             "limit_vip": "vip", "welcome_del": "welcome", "add": "add", "flood": "flood", "floodmode": "flood",
             "long": "long", "longmode": "long", "temp": "temp", "temptext": "temptext", "limit": "limit",
@@ -303,6 +306,9 @@ def setup(core):
                 return await c.answer("✵ لطفا ظرف 2 دقیقه متن موردنظر را در گروه ارسال کنید .", show_alert=True)
             if act == "o":
                 k, page = a[0], int(a[1])
+                if k == "porn" and (await core.xget(chat_id)).get("porn_expire", 0) < time.time():
+                    return await c.answer("ضد پورن هنوز شارژ نشده است . مالک ربات باید آن را شارژ کند .",
+                                          show_alert=True)
             else:
                 if not await core.allowed(bot, chat_id, uid, "panel"):
                     return await c.answer("تغییر تنظیمات فقط برای مالک گروه فعاله.", show_alert=True)
