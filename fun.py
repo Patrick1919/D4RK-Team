@@ -6,6 +6,7 @@ import aiohttp
 from aiogram import F, Router
 from aiogram.types import CallbackQuery, Message
 
+import flair
 import rich
 from rich import details, p, table
 from ui import BLUE, GREEN, RED, btn, fa, kb, who
@@ -48,14 +49,6 @@ TRIVIA = [
     ("یک بزرگسال معمولاً چند دندان دارد؟", ["۳۲", "32", "سی و دو"]),
     ("نزدیک‌ترین ستاره به زمین کدام است؟", ["خورشید"]), ("پرجمعیت‌ترین شهر ایران کدام است؟", ["تهران"]),
 ]
-CROWN = {
-    "owner": ["👑 مالک عزیز ، تو همیشه اولی", "👑 باز هم تو بردی ، مالک", "👑 تخت سلطنت مال توست"],
-    "mod": ["🛡 مدیر گروه ، عالی بود", "🛡 دمت گرم ، مدیر"],
-    "vip": ["💎 ویژه‌ی گروه ، درخشیدی", "💎 عالی بود ، ویژه"],
-    "user": ["🔥 برد ! خوب بازی کردی", "🔥 آفرین ، برنده شدی"],
-}
-
-
 def role_of(cfg, uid, owner_id):
     if uid == owner_id:
         return "owner"
@@ -189,7 +182,7 @@ def setup(core):
 
     async def crown(m):
         cfg = await core.xget(m.chat.id)
-        return random.choice(CROWN[role_of(cfg, m.from_user.id, core.OWNER_ID)])
+        return flair.pick(role_of(cfg, m.from_user.id, core.OWNER_ID), "win")
 
     async def start_game(bot, chat_id, kind):
         if not await enabled(chat_id):

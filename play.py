@@ -4,6 +4,7 @@ import asyncio, random, time
 from aiogram import Bot, F, Router
 from aiogram.types import CallbackQuery, Message
 
+import flair
 import rich
 from rich import p, table
 from ui import BLUE, GREEN, RED, btn, fa, kb, who
@@ -229,11 +230,7 @@ def setup(core):
             "vip" if m.from_user.id in (cfg.get("vip") or []) else "user")
         if role == "user":
             return await m.answer(uptime_text())
-        hello = {"owner": ["👑 روشنم ، مالک عزیز . همه‌چیز سر جای خودش است .", "👑 بیدارم و منتظر فرمانم .",
-                           "👑 روشنم و آماده‌ام ، بفرما ."],
-                 "mod": ["🛡 روشنم ، مدیر . آماده‌ام .", "🛡 بیدارم و گوش به فرمانم ."],
-                 "vip": ["💎 روشنم و در خدمت ویژه‌ها .", "💎 بیدارم ، هرچه بخواهی آماده است ."]}[role]
-        await m.answer(f"{random.choice(hello)}\n{uptime_text()}")
+        await m.answer(f"{flair.pick(role, 'status')}\n{uptime_text()}")
 
     def uptime_text():
         secs = int(time.time() - START)
