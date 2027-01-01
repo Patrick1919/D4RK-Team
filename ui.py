@@ -5,6 +5,7 @@ import html
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 RED, GREEN, BLUE = "danger", "success", "primary"
+CLOCK_FONT_NAMES = ["فارسی", "بولد", "دوتایی", "کد"]  # the clock font of a group, see the timer section
 FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 

@@ -9,7 +9,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import BanChatMember, RestrictChatMember, UnbanChatMember
 from aiogram.types import CallbackQuery, ChatPermissions, Message
 
-from ui import FA, GREEN, RED, btn, kb, onoff, title, who
+from ui import BLUE, CLOCK_FONT_NAMES, FA, GREEN, RED, btn, kb, onoff, title, who
 AUTO_CLOSE = 180  # seconds without a click
 WRONG = "کاربر عزیز اشتباه میزنی :("
 LINK = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|tg://)", re.I)
@@ -285,7 +285,11 @@ def setup(core):
             row = lambda text, key: [btn(f"• {text} : {onoff(c[key])} •", f"z:t:{key}:timer", GREEN if c[key] else RED)]
             return title("تایمر گروه"), kb([
                 row("تایمر نام", "name_timer"), [btn("• تنظیم نام •", "z:a:ask:name_text")],
-                row("تایمر بیو", "bio_timer"), [btn("• تنظیم بیو •", "z:a:ask:bio_text")], [back_manage()]])
+                row("تایمر بیو", "bio_timer"), [btn("• تنظیم بیو •", "z:a:ask:bio_text")],
+                [btn(f"• فونت ساعت : {CLOCK_FONT_NAMES[c.get('clock_font', 0)]} •", "noop", BLUE)],
+                [btn(f"{'✓ ' if i == c.get('clock_font', 0) else ''}{name}", f"tmr:font:{i}",
+                     GREEN if i == c.get("clock_font", 0) else RED) for i, name in enumerate(CLOCK_FONT_NAMES)],
+                [back_manage()]])
         if name == "voice":
             return (title("بخش ویسی") + "\n\n✵ با فعال بودن «فحش ویس» ، پیام‌های صوتی گروه بررسی و در صورت داشتن فحش "
                     "(فارسی/انگلیسی/عربی) حذف می‌شوند .\n( تشخیص گفتار تجربی است )",

@@ -98,7 +98,7 @@ def setup(core):
     async def date_card(chat_id):
         now = datetime.now(core.TEHRAN)
         y, mo, d = core.jalali(now)
-        font = (await core.xget(chat_id)).get("tf_font", await clock_font())
+        font = (await core.xget(chat_id)).get("clock_font", await clock_font())
         clock = now.strftime("%H:%M").translate(CLOCK_MAPS[font])
         return (p("📅 تاریخ و ساعت امروز")
                 + table(["مورد", "مقدار"], [

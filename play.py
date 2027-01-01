@@ -8,7 +8,7 @@ from aiogram.types import CallbackQuery, Message
 import flair
 import rich
 from rich import p, table
-from ui import BLUE, GREEN, RED, btn, cmd, fa, kb, who
+from ui import BLUE, CLOCK_FONT_NAMES, GREEN, RED, btn, cmd, fa, kb, who
 
 START = time.time()  # when this process started (Render wakes the service, the counter restarts)
 TRUTH = {
@@ -278,11 +278,7 @@ def setup(core):
                     + [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"o:tf:set:{key}:{v}",
                             GREEN if v == value else RED) for v in options]])
 
-        font = await setting("clock_font")
-        font_names = ["فارسی", "بولد", "دوتایی", "کد"]
-        font_rows = ([[btn(f"• فونت ساعت : {font_names[font]}", "noop", BLUE)]]
-                     + [[btn(f"{'✓ ' if i == font else ''}{name}", f"o:tf:set:clock_font:{i}",
-                             GREEN if i == font else RED) for i, name in enumerate(font_names)]])
+        font_rows = []
 
         markup = kb([[btn("➕ حقیقت عادی", "o:tf:add:t:n", GREEN), btn("➕ جرئت عادی", "o:tf:add:d:n", GREEN)],
                      [btn("➕ حقیقت ۱۸+", "o:tf:add:t:a", GREEN), btn("➕ جرئت ۱۸+", "o:tf:add:d:a", GREEN)],
@@ -456,8 +452,7 @@ def setup(core):
     async def group_panel(chat_id):
         adult = (await core.xget(chat_id)).get("adult", False)
         mx, rounds = await gsetting(chat_id, "tf_max"), await gsetting(chat_id, "tf_rounds")
-        secs, font = await gsetting(chat_id, "tf_secs"), await gsetting(chat_id, "tf_font")
-        names = ["فارسی", "بولد", "دوتایی", "کد"]
+        secs = await gsetting(chat_id, "tf_secs")
 
         def choice(label, key, value, options):
             return ([[btn(f"• {label} : {fa(value)}", "noop", BLUE)]]
@@ -469,9 +464,6 @@ def setup(core):
         markup = kb(choice("بازیکن حداکثر", "tf_max", mx, (5, 10, 15))
                     + choice("تعداد دور", "tf_rounds", rounds, (1, 3, 5))
                     + choice("زمان هر نوبت ( ثانیه )", "tf_secs", secs, (30, 60, 90))
-                    + [[btn(f"• فونت ساعت : {names[font]}", "noop", BLUE)],
-                       [btn(f"{'✓ ' if i == font else ''}{name}", f"gt:set:tf_font:{i}",
-                            GREEN if i == font else RED) for i, name in enumerate(names)]]
                     + [[btn(f"• ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:adult", GREEN if adult else RED)]])
         return body, markup
 
@@ -519,6 +511,26 @@ def setup(core):
         await c.answer()
         body, markup = await group_panel(c.message.chat.id)
         await bot.send_message(c.message.chat.id, body, reply_markup=markup)
+
+    @router.callback_query(F.data.startswith("tmr:font:"))
+    async def timer_font(c: CallbackQuery, bot: Bot):
+        """The clock font of the group: changed from the timer section by its admins and owner."""
+        chat = c.message.chat.id
+        if not await can_manage(bot, chat, c.from_user.id):
+            return await c.answer("فقط ادمین‌ها و مالک گروه می‌توانند تغییر دهند .", show_alert=True)
+        index = int(c.data.rsplit(":", 1)[1])
+        await core.xput(chat, "clock_font", index)
+        rows = []
+        for row in c.message.reply_markup.inline_keyboard:
+            if row and (row[0].callback_data or "").startswith("tmr:font:"):
+                rows.append([btn(f"{'✓ ' if i == index else ''}{name}", f"tmr:font:{i}",
+                                 GREEN if i == index else RED) for i, name in enumerate(CLOCK_FONT_NAMES)])
+            elif row and (row[0].callback_data or "") == "noop" and "فونت ساعت" in (row[0].text or ""):
+                rows.append([btn(f"• فونت ساعت : {CLOCK_FONT_NAMES[index]} •", "noop", BLUE)])
+            else:
+                rows.append(list(row))
+        await c.message.edit_reply_markup(reply_markup=kb(rows))
+        await c.answer("ذخیره شد .")
 
     @router.callback_query(F.data == "mp:lobby")
     async def lobby_btn(c: CallbackQuery, bot: Bot):
