@@ -225,11 +225,18 @@ def setup(core):
     @router.message(F.chat.type.in_({"group", "supergroup", "private"}), F.text.in_({"وضعیت ربات", "ربات"}))
     async def status(m: Message):
         cfg = await core.xget(m.chat.id) if m.chat.type != "private" else {}
-        role = "owner" if m.from_user.id == core.OWNER_ID else (
-            "mod" if m.from_user.id in (cfg.get("mods") or []) else
-            "vip" if m.from_user.id in (cfg.get("vip") or []) else "user")
-        if role != "owner":
-            return  # only the owner gets a status reply
+        if m.from_user.id == core.OWNER_ID:
+            role = "owner"
+        elif m.from_user.id in (cfg.get("mods") or []):
+            role = "mod"
+        elif m.from_user.id in (cfg.get("vip") or []):
+            role = "vip"
+        else:
+            role = "user"
+        if m.text == "ربات":  # everyone gets a greeting that fits their rank
+            return await m.reply(flair.pick(role, "hello"))
+        if role != "owner":  # the status report is for the owner only
+            return
         await m.answer(f"{flair.pick(role, 'status')}\n{uptime_text()}")
 
     def uptime_text():
