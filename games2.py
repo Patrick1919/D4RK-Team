@@ -73,7 +73,7 @@ def setup(core):
     # ================= اسم فامیل =================
     async def nf_start(bot, chat, host=None):
         if busy(chat):
-            return await bot.send_message(chat, "یک بازی دیگر در جریان است .")
+            return await bot.send_message(chat, fun.frame("⚠️ بازی در جریان", "یک بازی دیگر در جریان است ."))
         letter = random.choice(NF_LETTERS)
         g = {"kind": "nf", "letter": letter, "answers": {}, "names": {}, "seq": 1, "host": host}
         GAME2[chat] = g
@@ -83,7 +83,7 @@ def setup(core):
                                                f"<code>علی، فاطمه، تهران، ایران، سیب، گربه، قرمز، موز</code>\n"
                                                f"یا به شکل کامل :\n<code>{lines}</code>\n"
                                                f"⏱ {fa(NF_SECS)} ثانیه فرصت داری . جواب تکراری امتیاز کمتری دارد ."))
-        await bot.send_message(chat, "⏱ وقت تمام شد یا زودتر با دکمه‌ی زیر پایان بده .",
+        await bot.send_message(chat, fun.frame("⏱ زمان", "وقت تمام شد یا زودتر با دکمه‌ی زیر پایان بده ."),
                                reply_markup=kb([[btn("⏹ پایان زودتر", "nfx:end", RED)]]))
         asyncio.create_task(nf_timer(bot, chat, g["seq"]))
 
@@ -191,7 +191,7 @@ def setup(core):
 
     async def mf_open(bot, chat, uid, name):
         if busy(chat):
-            return await bot.send_message(chat, "یک بازی دیگر در جریان است .")
+            return await bot.send_message(chat, fun.frame("⚠️ بازی در جریان", "یک بازی دیگر در جریان است ."))
         g = {"kind": "mf", "stage": "lobby", "creator": uid, "players": {}, "seq": 0}
         GAME2[chat] = g
         await bot.send_message(chat, mf_lobby_text(g), reply_markup=mf_lobby_markup())
@@ -409,9 +409,9 @@ def setup(core):
     # ================= وردل فارسی =================
     async def wd_start(bot, chat):
         if busy(chat):
-            return await bot.send_message(chat, "یک بازی دیگر در جریان است .")
+            return await bot.send_message(chat, fun.frame("⚠️ بازی در جریان", "یک بازی دیگر در جریان است ."))
         if not WORDS:
-            return await bot.send_message(chat, "فهرست کلمه‌ها خالی است .")
+            return await bot.send_message(chat, fun.frame("⚠️ وردل", "فهرست کلمه‌ها خالی است ."))
         g = {"kind": "wd", "word": random.choice(WORDS), "rows": [], "seq": 1}
         GAME2[chat] = g
         await bot.send_message(chat, fun.frame("🔠 وردل فارسی", "کلمه‌ای پنج‌حرفی مخفی است . هرکس حدس بزند و "
@@ -476,7 +476,7 @@ def setup(core):
             await mf_end(bot, m.chat.id, g, None)
         else:
             GAME2.pop(m.chat.id, None)
-            await bot.send_message(m.chat.id, "⏹ وردل متوقف شد .")
+            await bot.send_message(m.chat.id, fun.frame("⏹ وردل", "متوقف شد ."))
 
     @router.callback_query(F.data.startswith("g2:"))
     async def panel(c: CallbackQuery, bot):
