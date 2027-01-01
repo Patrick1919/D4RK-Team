@@ -55,6 +55,26 @@ def setup(core):
     def mention(user):
         return f'<a href="tg://user?id={user.id}">{html.escape(user.full_name)}</a>'
 
+    def time_greeting(hour):
+        if 5 <= hour < 12:
+            return "صبح بخیر ☀️"
+        if 12 <= hour < 17:
+            return "ظهر بخیر 🌤"
+        if 17 <= hour < 20:
+            return "عصر بخیر 🌇"
+        return "شب بخیر 🌙"
+
+    def fill_text(template, user, chat):
+        """{name} {gpname} {time} {date} in the welcome and bye texts."""
+        now = datetime.now(TEHRAN)
+        y, mo, d = core.jalali(now)
+        return (template.replace("{name}", mention(user))
+                .replace("{gpname}", html.escape(chat.title or ""))
+                .replace("{time}", time_greeting(now.hour))
+                .replace("{date}", f"{y}/{mo:02}/{d:02}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))))
+
+    core.fill_text = fill_text
+
     def today():
         return datetime.now(TEHRAN).strftime("%Y-%m-%d")
 
@@ -145,7 +165,7 @@ def setup(core):
                     if not u.is_bot:
                         link = cfg.get("welcome_link") and cfg.get("invite")
                         sent = await m.answer(
-                            cfg["welcome"].replace("{name}", mention(u)).replace("{gpname}", html.escape(m.chat.title or "")),
+                            core.fill_text(cfg["welcome"], u, m.chat),
                             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
                                 text="🔗 لینک گروه", url=link)]]) if link else None)
                         if cfg.get("welcome_del"):
@@ -153,7 +173,7 @@ def setup(core):
             return
         if m.left_chat_member:
             if cfg["bye"]:
-                await m.answer(cfg["bye"].replace("{name}", mention(m.left_chat_member)).replace("{gpname}", html.escape(m.chat.title or "")))
+                await m.answer(core.fill_text(cfg["bye"], m.left_chat_member, m.chat))
             return
         user = m.from_user
         if not m.is_automatic_forward and user and not await core.sender_is_admin(m, bot):
