@@ -43,12 +43,12 @@ def switch(label, on, data):
 def pager(page, total, prefix):
     """No "previous" on the first page, no "next" on the last one, no wrap-around."""
     row = []
-    if page < total - 1:
-        row.append(btn("► بخش بعدی", f"{prefix}:{page + 1}"))
+    if page > 0:
+        row.append(btn("◄ قبلی", f"{prefix}:{page - 1}"))
     if total > 1:
         row.append(btn(f"{page + 1}/{total}", "noop", GREEN))
-    if page > 0:
-        row.append(btn("بخش قبلی ◄", f"{prefix}:{page - 1}"))
+    if page < total - 1:
+        row.append(btn("بعدی ►", f"{prefix}:{page + 1}"))
     return row
 
 

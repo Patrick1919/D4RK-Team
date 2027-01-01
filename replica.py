@@ -70,12 +70,12 @@ def setup(core):
                 data = f"r:t:{group}:{page}:{key}"
             rows.append([btn(text, data, GREEN if on else RED)])
         nav = []
-        if page < len(pages) - 1:
-            nav.append(btn("► بخش بعدی", f"r:p:{group}:{page + 1}"))
+        if page > 0:
+            nav.append(btn("◄ قبلی", f"r:p:{group}:{page - 1}"))
         if len(pages) > 1:
             nav.append(btn(f"{page + 1}/{len(pages)}", "noop", GREEN))
-        if page > 0:
-            nav.append(btn("بخش قبلی ◄", f"r:p:{group}:{page - 1}"))
+        if page < len(pages) - 1:
+            nav.append(btn("بعدی ►", f"r:p:{group}:{page + 1}"))
         rows.append(nav)
         rows.append([btn("بازگشت ⊵", "q:set")])
         return kb(rows)

@@ -168,11 +168,11 @@ def setup(core):
                          f"v:v:{key}:{page}", GREEN if key not in x.get("vipdeny", []) else RED)]
                     for key in keys[page * 8:page * 8 + 8]]
             nav = []
-            if page < total - 1:
-                nav.append(btn("► بخش بعدی", f"v:o:vipaccess:{page + 1}"))
-            nav.append(btn(f"{page + 1}/{total}", "noop", GREEN))
             if page > 0:
-                nav.append(btn("بخش قبلی ◄", f"v:o:vipaccess:{page - 1}"))
+                nav.append(btn("◄ قبلی", f"v:o:vipaccess:{page - 1}"))
+            nav.append(btn(f"{page + 1}/{total}", "noop", GREEN))
+            if page < total - 1:
+                nav.append(btn("بعدی ►", f"v:o:vipaccess:{page + 1}"))
             return title("دسترسی ویژه"), rows + [nav]
         if k == "perms":
             perms = (await bot.get_chat(chat_id)).permissions
