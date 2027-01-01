@@ -91,7 +91,9 @@ def setup(core):
         user = m.from_user
         label = mention(user) if user else html.escape(m.sender_chat.title if m.sender_chat else "?")
         try:
-            notice = await bot.send_message(m.chat.id, f"🗑 پیام {label} حذف شد\n• دلیل : {html.escape(reason)}")
+            body = (f"🗑 <b>پیام حذف شد</b>\n━━•── 🚫 ──•━━\n"
+                    f"👤 کاربر : {label}\n📌 دلیل : قوانین گروه\n🔸 مورد : {html.escape(reason)}")
+            notice = await bot.send_message(m.chat.id, body)
         except TelegramAPIError:
             return
         core.later(20, notice.delete)

@@ -8,7 +8,7 @@ from aiogram.types import CallbackQuery, Message
 
 import rich
 from rich import details, p, table
-from ui import BLUE, GREEN, btn, fa, kb, who
+from ui import BLUE, GREEN, RED, btn, fa, kb, who
 
 DIGITS = {ord(c): str(i) for i, c in enumerate("۰۱۲۳۴۵۶۷۸۹")} | {ord(c): str(i) for i, c in enumerate("٠١٢٣٤٥٦٧٨٩")}
 WEEK = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
@@ -135,7 +135,7 @@ def setup(core):
     async def games_menu(m: Message):
         rows = [[btn(GAME_NAMES["math"], "fun:g:math", GREEN), btn(GAME_NAMES["word"], "fun:g:word", GREEN)],
                 [btn(GAME_NAMES["num"], "fun:g:num", GREEN), btn(GAME_NAMES["type"], "fun:g:type", GREEN)],
-                [btn("🏆 امتیاز امروز", "fun:pts", BLUE)]]
+                [btn("🎲 جرئت یا حقیقت", "fun:tf", GREEN), btn("🏆 امتیاز امروز", "fun:pts", BLUE)]]
         await rich.send(m.bot, m.chat.id, p("🎮 <b>بازی‌ها</b>", "یکی را انتخاب کن . برنده هر بازی یک امتیاز می‌گیرد ."),
                         kb(rows), m.message_id)
 
@@ -166,6 +166,12 @@ def setup(core):
             await rich.send(bot, chat_id, body)
         elif kind == "g":
             await start_game(bot, chat_id, arg)
+        elif kind == "tf":
+            adult = (await core.xget(chat_id)).get("adult", False)
+            rows = [[btn("🟢 حقیقت عادی", "tf:t:n", GREEN), btn("🔴 جرئت عادی", "tf:d:n", GREEN)]]
+            if adult:
+                rows.append([btn("🔞 حقیقت ۱۸+", "tf:t:a", RED), btn("🔞 جرئت ۱۸+", "tf:d:a", RED)])
+            await bot.send_message(chat_id, "🎲 <b>جرئت یا حقیقت</b>\nیکی را انتخاب کن .", reply_markup=kb(rows))
         elif kind == "pts":
             await rich.send(bot, chat_id, await points_body(chat_id))
 
