@@ -108,8 +108,12 @@ def setup(core):
     async def run(bot, chat_id, kind, user, items):
         """The actual tagging: batches of mentions, paused so Telegram does not flood-limit the bot."""
         try:
+            total = (len(items) + BATCH - 1) // BATCH
             for i in range(0, len(items), BATCH):
-                line = " ".join(who(u, n or "کاربر") for u, n in items[i:i + BATCH])
+                # one mention per line, under a header that says which part of the list this is
+                head = (f"🏷 <b>تگ {LABELS[kind]}</b> · بخش {fa(i // BATCH + 1)} از {fa(total)}\n"
+                        "━━━━━━━━━━━━\n")
+                line = head + "\n".join(who(u, n or "کاربر") for u, n in items[i:i + BATCH])
                 while True:
                     try:
                         await bot.send_message(chat_id, line)
