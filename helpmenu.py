@@ -97,7 +97,7 @@ def page(name):
         head, text, parent = PAGES[name]
     else:
         (head, text), parent = SIMPLE[name], "main"
-    return f"━━━━━━━━━━━━\n<b>{head}</b>\n━━━━━━━━━━━━\n\n{text}", kb([back(f"h:{parent}")])
+    return f"━━•── <b>{head}</b> ──•━━\n\n{text}", kb([back(f"h:{parent}")])
 
 
 def setup(core):

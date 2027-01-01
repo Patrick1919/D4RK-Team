@@ -114,7 +114,7 @@ def setup(core):
             row = arrows("x", k)
             for i in (1, 4):
                 row[i] = btn(row[i].text, row[i].callback_data, GREEN)
-            return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━━━━━━━━━━━\n<b>{name}</b>\n━━━━━━━━━━━━\n{about}", [
+            return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━•── <b>{name}</b> ──•━━\n{about}", [
                 [btn(f"| {onoff(value)} |", f"v:on:x:{k}", GREEN if value else RED),
                  btn(f"وضعیت {name}", f"v:on:x:{k}")],
                 [btn(f"| {MODES[current]} پیام |" if current == "delete" else f"| {MODES[current]} |", f"v:c:x:{k}mode"),

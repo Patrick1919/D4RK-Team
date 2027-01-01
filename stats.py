@@ -174,7 +174,7 @@ def setup(core):
     async def whisper_screen(bot, chat_id):
         on = (await core.mget(chat_id)).get("whisper", True)
         sent, peeks_n = await core.whisper_stats(chat_id)
-        body = (p("━━━━━━━━━━━━\n<b>نجوا</b>\n━━━━━━━━━━━━", "• نجوا در پیوی ربات نوشته می‌شود و گروه فقط کارت آن را نشان می‌دهد .")
+        body = (p("━━•── <b>نجوا</b> ──•━━", "• نجوا در پیوی ربات نوشته می‌شود و گروه فقط کارت آن را نشان می‌دهد .")
                 + table(["مورد", "مقدار"], [["نجوا در گروه", "فعال ✓" if on else "غیرفعال ✗"],
                                             ["نجواهای امروز", fa(sent)], ["فضولی‌های کل", fa(peeks_n)]])
                 + details("روش ارسال ✉️", p("۱. در گروه روی پیام کاربر ریپلای کن و بنویس «نجوا» .",
@@ -189,7 +189,7 @@ def setup(core):
     async def page(bot, chat_id, name):
         day, first = today(), await since(chat_id)
         back = kb([[btn("→ بازگشت", "a:menu", None)]])
-        head = lambda title: p(f"━━━━━━━━━━━━\n<b>{title}</b>\n━━━━━━━━━━━━") + header()
+        head = lambda title: p(f"━━•── <b>{title}</b> ──•━━") + header()
         if name in ("total", "today"):
             start = first if name == "total" else day
             numbers = await totals(chat_id, start)

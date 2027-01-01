@@ -64,7 +64,7 @@ def setup(core):
 
     async def card(chat_id):
         end = (await core.xget(chat_id))["expire"]
-        return (p("━━━━━━━━━━━━\n<b>اعتبار گروه</b>\n━━━━━━━━━━━━")
+        return (p("━━•── <b>اعتبار گروه</b> ──•━━")
                 + table(["مورد", "مقدار"], [["اعتبار باقی‌مانده", await remaining(chat_id)],
                                             ["پایان اعتبار", stamp(end)], ["آیدی گروه", f"<code>{chat_id}</code>"]])
                 + details("روش تمدید 💳", p("کد شارژ را از مالک ربات بگیرید و در گروه بنویسید :",
@@ -178,7 +178,7 @@ def setup(core):
         total = (await db.run("SELECT COALESCE(SUM(n),0) FROM stats"))[0][0]
         unused = (await db.run("SELECT COUNT(*) FROM codes WHERE used_by=0"))[0][0]
         helper = "وصل ✓" if core.helper_ready() else "تنظیم نشده ✗"
-        body = (p("👑 ━━━━━━━━━━━━\n<b>پنل مالک ربات</b>\n━━━━━━━━━━━━")
+        body = (p("👑 ━━•── <b>پنل مالک ربات</b> ──•━━")
                 + table(["مورد", "مقدار"], [["گروه‌ها", fa(len(chats))], ["شارژ فعال", fa(active)],
                                             ["بدون اعتبار", fa(len(chats) - active)], ["پیام امروز", fa(msgs)],
                                             ["کل پیام‌ها", fa(total)], ["کد شارژ استفاده نشده", fa(unused)]])
@@ -229,14 +229,14 @@ def setup(core):
         rows = await db.run("SELECT code, days FROM codes WHERE used_by=0 ORDER BY made DESC LIMIT 20")
         listed = table(["کد", "روز"], [[f"<code>{c}</code>", fa(d)] for c, d in rows]) if rows else \
             p("کد استفاده نشده‌ای نداری .")
-        body = (p("💳 ━━━━━━━━━━━━\n<b>کدهای شارژ</b>\n━━━━━━━━━━━━", "روی کد بزن تا کپی شود . هر کد فقط یک بار کار می‌کند .") + listed)
+        body = (p("💳 ━━•── <b>کدهای شارژ</b> ──•━━", "روی کد بزن تا کپی شود . هر کد فقط یک بار کار می‌کند .") + listed)
         return body, kb([[btn(f"ساخت کد {fa(d)} روزه", f"o:new:{d}", GREEN) for d in (30, 90)],
                          [btn(f"ساخت کد {fa(d)} روزه", f"o:new:{d}", GREEN) for d in (180, 365)],
                          [btn("• حذف کدهای استفاده نشده", "o:purge")], [btn("→ بازگشت", "o:home", None)]])
 
     def sub_page():
         on, days = subscription(), conf.get("trialdays", 3)
-        body = p("⚙️ ━━━━━━━━━━━━\n<b>اشتراک</b>\n━━━━━━━━━━━━",
+        body = p("⚙️ ━━•── <b>اشتراک</b> ──•━━",
                  "وقتی روشن باشد ، گروه بدون اعتبار محافظت نمی‌شود .",
                  "⚠️ قبل از روشن کردن ، گروه‌های فعلی را شارژ کن .")
         return body, kb([[btn(f"• سیستم اشتراک : {'روشن ✓' if on else 'خاموش ✗'}", "o:subtoggle", GREEN if on else RED)],
@@ -247,7 +247,7 @@ def setup(core):
         rows = [[f'<tg-emoji emoji-id="{i}">{c}</tg-emoji>', f"همه‌ی {c}"] for c, i in core.premium.items()
                 if not c.startswith(WORD)]
         rows += [["✨", f"دکمه‌های «{esc(c[len(WORD):])}»"] for c in core.premium if c.startswith(WORD)]
-        body = (p("✨ ━━━━━━━━━━━━\n<b>ایموجی پریمیوم</b>\n━━━━━━━━━━━━",
+        body = (p("✨ ━━•── <b>ایموجی پریمیوم</b> ──•━━",
                   "• لینک یک ست ایموجی پریمیوم ( t.me/addemoji/... ) را بفرست ← همه‌ی ایموجی‌های آن ست ثبت می‌شود .",
                   "• یا الان یک ایموجی پریمیوم برایم بفرست :",
                   "• فقط ایموجی ← هر جا همان ایموجی ساده هست ، پریمیوم می‌شود .",

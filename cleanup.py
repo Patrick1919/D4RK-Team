@@ -209,7 +209,7 @@ def setup(core):
             if n:
                 counts.append([label, fa(n)])
         total = len(await select(chat_id))
-        return (p("━━━━━━━━━━━━\n<b>پاکسازی</b>\n━━━━━━━━━━━━", "• نوع پاکسازی را انتخاب کنید .", f"پیام‌های قابل پاکسازی : {fa(total)} 🧹")
+        return (p("━━•── <b>پاکسازی</b> ──•━━", "• نوع پاکسازی را انتخاب کنید .", f"پیام‌های قابل پاکسازی : {fa(total)} 🧹")
                 + details("به تفکیک نوع 🗂", table(["نوع", "تعداد"], counts) if counts else p("چیزی نیست ."))
                 + details("راهنمای دستورها 📖", table(["فارسی", "English"], [
                     ["پاکسازی 100", "clean 100"], ["پاکسازی همه", "clean all"], ["پاکسازی عکس", "clean photo"],

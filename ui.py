@@ -29,7 +29,7 @@ def fa(value):
 
 
 def title(name, note=""):
-    return f"• بخش مورد نظر را انتخاب کنید :\n━━━━━━━━━━━━\n<b>{name}</b>\n━━━━━━━━━━━━" + (f"\n\n{note}" if note else "")
+    return f"• بخش مورد نظر را انتخاب کنید :\n━━•── <b>{name}</b> ──•━━" + (f"\n\n{note}" if note else "")
 
 
 def back(data):

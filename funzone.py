@@ -11,7 +11,7 @@ from ui import BLUE, GREEN, btn, cmd, fa, kb, who
 
 
 def frame(title, body):
-    return f"━━━━━━━━━━━━\n<b>{title}</b>\n━━━━━━━━━━━━\n{body}"
+    return f"━━•── <b>{title}</b> ──•━━\n{body}"
 
 MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
           "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
