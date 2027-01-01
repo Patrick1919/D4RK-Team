@@ -9,6 +9,10 @@ from PIL import Image
 
 from ui import BLUE, GREEN, btn, cmd, fa, kb, who
 
+
+def frame(title, body):
+    return f"━━━━━━━━━━━━\n<b>{title}</b>\n━━━━━━━━━━━━\n{body}"
+
 MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
           "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
 MAGIC = {}  # message id of a running trick -> its state
@@ -30,11 +34,19 @@ def setup(core):
     group = F.chat.type.in_({"group", "supergroup"})
 
     def menu_text():
-        return ("🎉 <b>سرگرمی</b>\n"
-                "• <b>استیکر به عکس</b> : روی استیکر ریپلای کن و بنویس «به عکس»\n"
-                "• <b>عکس به استیکر</b> : روی عکس ریپلای کن و بنویس «به استیکر»\n"
-                "• <b>تقویم</b> : بنویس «تقویم» ( ماه شمسی این ماه )\n"
-                "• <b>شعبده</b> : بنویس «شعبده» و ببین عددت را پیدا می‌کنم !")
+        return frame("🎉 سرگرمی", "\n".join([
+            "• به عکس : روی استیکر ریپلای کن و بنویس «به عکس» .",
+            "• به استیکر : روی عکس ریپلای کن و بنویس «به استیکر» .",
+            "• تقویم : بنویس «تقویم» تا ماه شمسی این ماه را ببینی .",
+            "• شعبده : بنویس «شعبده» و ببین عددت را پیدا می‌کنم !"]))
+
+    @router.message(group, cmd("به عکس"), lambda m: not (m.reply_to_message and m.reply_to_message.sticker))
+    async def sticker_hint(m: Message):
+        await m.reply(frame("🖼 به عکس", "• روی یک استیکر ریپلای کن و دوباره «به عکس» بنویس ."))
+
+    @router.message(group, cmd("به استیکر"), lambda m: not (m.reply_to_message and m.reply_to_message.photo))
+    async def photo_hint(m: Message):
+        await m.reply(frame("🧩 به استیکر", "• روی یک عکس ریپلای کن و دوباره «به استیکر» بنویس ."))
 
     @router.message(group, cmd("سرگرمی"))
     async def menu(m: Message):
