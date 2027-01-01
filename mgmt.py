@@ -191,7 +191,6 @@ def setup(core):
         return ("• به بخش تنظیمات پنلی ربات خوش آمدید :\n━━•── پنل ربات ──•━━", kb([
             [btn("مدیریت 👨‍💻", "z:s:manage", GREEN), btn("تنظیمات ⚙️", "z:s:set", GREEN)],
             [btn("پشتیبانی 👮", "h:support"), btn("راهنما 🗒", "h:main")],
-            [btn("آمار و پاکسازی 📊", "a:menu", GREEN)],
             [btn("تنظیمات هوشمند ⚙️", "w:open", GREEN)],
             [btn("بستن پنل", "close")]]))
 
@@ -203,7 +202,8 @@ def setup(core):
         one = lambda t, d, s=RED: [btn(t, d, s)]
         sub = lambda k: f"v:o:{k}:0"
         if n == "p1":
-            rows = [one("• ضد پورن •", sub("porn")),
+            rows = [one("آمار و پاکسازی 📊", "a:menu", GREEN),
+                    one("• ضد پورن •", sub("porn")),
                     [btn("• ضدتبچی •", "z:s:tab"), btn("• ضدخیانت •", "z:s:betray")],
                     one("• قفل خودکار •", sub("auto")),
                     one("• ضد ممبر دزد •", sub("thief"), GREEN), one("• سامانه پیامکی •", sub("sms"), GREEN),

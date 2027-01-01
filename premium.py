@@ -30,12 +30,19 @@ def setup(core):
                 out.append(parts[i + 1])
         return "".join(out)
 
+    def strip_plain(text):
+        """Removes the plain emoji that a premium icon replaces, so the button shows only one of them."""
+        cleaned = re.sub(r"\s{2,}", " ", pattern().sub("", text)).strip()
+        return cleaned or text
+
     def button(b):
         if b.icon_custom_emoji_id:
             return b
-        for key, value in emoji.items():
-            if key.startswith(WORD) and key[len(WORD):] in b.text:
-                return b.model_copy(update={"icon_custom_emoji_id": value})
+        # the most specific section name wins («پاکسازی کاربر» over «پاکسازی»)
+        words = [(len(k), k) for k in emoji if k.startswith(WORD) and k[len(WORD):] in b.text]
+        if words:
+            key = max(words)[1]
+            return b.model_copy(update={"text": strip_plain(b.text), "icon_custom_emoji_id": emoji[key]})
         match = pattern().search(b.text)
         if not match:
             return b
