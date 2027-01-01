@@ -169,6 +169,7 @@ def setup(core):
             [btn("• گروه‌ها 👥", "o:list:0", GREEN), btn("• کدهای شارژ 💳", "o:codes", GREEN)],
             [btn("• همگانی 📢", "o:bc", GREEN), btn("• اشتراک ⚙️", "o:sub", GREEN)],
             [btn("• ایموجی پریمیوم ✨", "o:emoji")],
+            [btn("• جرئت حقیقت 🎲", "o:tf", None), btn("• سرویس و بازی‌ها ⚙️", "o:svc", None)],
             [btn("• بروزرسانی 🔄", "o:home", None), btn("بستن ✗", "o:close", None)]])
 
     async def group_list(bot, page):
