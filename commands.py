@@ -66,7 +66,8 @@ def setup(core):
         return wrap
 
     async def ok(m, text=None):
-        text = text or notice("✅", "انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali))
+        label = " ".join((m.text or "").split()) or "انجام شد"  # the title names the action, e.g. «باز کردن لینک»
+        text = text or notice("✅", label, actor_rows(m.from_user, core.TEHRAN, core.jalali))
         await m.reply(text)
 
     names = {label: key for key, (label, _) in core.ALL.items()} | ALIASES

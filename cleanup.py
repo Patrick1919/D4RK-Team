@@ -11,7 +11,7 @@ from aiogram.types import CallbackQuery, ChatPermissions, Message
 
 import rich
 from rich import details, p, table
-from ui import GREEN, RED, back, btn, fa, kb, switch, title
+from ui import GREEN, RED, back, btn, fa, kb, notice, switch, title
 
 KEEP = 48 * 3600
 # key -> label; the keys are what gets stored per message
@@ -352,7 +352,7 @@ def setup(core):
             done = await purge(bot, m.chat.id, limit=int(arg) + 1) - 1  # the command itself
         else:
             done = await purge(bot, m.chat.id, kind=words[arg])
-        await m.answer(f"✓ پاکسازی انجام شد : {fa(max(done, 0))} پیام")
+        await m.answer(notice("🧹", "پاکسازی انجام شد", [("تعداد پیام", fa(max(done, 0)))]))
 
     async def clock(bot):
         while True:

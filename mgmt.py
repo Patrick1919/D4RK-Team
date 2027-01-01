@@ -708,7 +708,7 @@ def setup(core):
                 mine = mine | {target.id} if text == "نریپ" else mine - {target.id}
                 data[str(m.from_user.id)] = sorted(mine)
                 await put(chat_id, "nrip_list", data)
-                await m.reply(notice("✅", "انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali)))
+                await m.reply(notice("✅", f"{text} شد", actor_rows(m.from_user, core.TEHRAN, core.jalali)))
             return True
         match = re.match(r"^(تنظیم ارشد|عزل ارشد|معاف جوین|حذف معاف جوین|معاف اد|حذف معاف اد|"
                          r"سنجاق|حذف سنجاق|رهایی|لینک|دریافت لینک|اطلاعات گروه|پیکربندی|لغو پاکسازی)$", text)
@@ -755,7 +755,7 @@ def setup(core):
         elif action_ == "لغو پاکسازی":
             await m.reply("پاکسازی متوقف شد ." if core.cancel_purge(chat_id) else "پاکسازی در حال اجرایی وجود ندارد .")
             return True
-        await m.reply(notice("✅", "انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali)))
+        await m.reply(notice("✅", " ".join(text.split()) + " انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali)))
         return True
 
     async def middleware(handler, m: Message, data):
