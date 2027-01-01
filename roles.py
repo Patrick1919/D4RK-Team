@@ -159,7 +159,7 @@ def setup(core):
     async def role_reply(m: Message):
         words = " ".join(norm_text(m.text).split())
         if words not in REPLY_CMDS or not m.from_user:
-            return
+            raise SkipHandler  # not ours: let the other handlers (e.g. sticker/photo commands) see the reply
         if not is_sudo(m.from_user.id):
             return await m.reply(f"⛔️ فقط مالک یا سودوی ربات می‌تواند این کار را کند .\n"
                                  f"آیدی شما : <code>{m.from_user.id}</code>")
