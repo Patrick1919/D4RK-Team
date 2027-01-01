@@ -395,7 +395,7 @@ def setup(core):
     async def open_lobby(bot, chat_id, uid):
         if chat_id in MP or chat_id in LOBBY:
             return await bot.send_message(chat_id, "یک بازی گروهی در جریان است .")
-        lob = {"creator": uid, "players": {}, "max": await gsetting(chat_id, "tf_max"), "msg": None}
+        lob = {"creator": uid, "players": {}, "max": await gsetting(chat_id, "tf_max"), "msg": None, "view": "lobby"}
         LOBBY[chat_id] = lob
         msg = await bot.send_message(chat_id, lobby_text(lob), reply_markup=lobby_markup())
         lob["msg"] = msg.message_id
@@ -416,6 +416,7 @@ def setup(core):
         rows = [[btn("🟢 حقیقت عادی", "mp:c:t:n", GREEN), btn("🔴 جرئت عادی", "mp:c:d:n", GREEN)]]
         if g["adult"]:
             rows.append([btn("🔞 حقیقت ۱۸+", "mp:c:t:a", RED), btn("🔞 جرئت ۱۸+", "mp:c:d:a", RED)])
+        rows.append([btn("⏭ نفر بعد", "mp:next", BLUE)])
         await bot.send_message(chat_id, f"🎲 نوبت {who(uid, name)} است\n• دور {fa(g['round'])} از {fa(g['rounds'])}\n"
                                         f"⏱ {fa(g['secs'])} ثانیه فرصت داری .", reply_markup=kb(rows))
         asyncio.create_task(turn_timer(bot, chat_id, g["turn"], g["secs"]))
@@ -449,23 +450,35 @@ def setup(core):
         if await can_manage(bot, m.chat.id, m.from_user.id):
             await stop_game(bot, m.chat.id)
 
-    async def group_panel(chat_id):
-        adult = (await core.xget(chat_id)).get("adult", False)
+    async def group_panel(chat_id, section=None):
+        """One message, several sections: None is the main list, otherwise one setting's page."""
+        cfg = await core.xget(chat_id)
+        adult = cfg.get("adult", False)
         mx, rounds = await gsetting(chat_id, "tf_max"), await gsetting(chat_id, "tf_rounds")
         secs = await gsetting(chat_id, "tf_secs")
-
-        def choice(label, key, value, options):
-            return ([[btn(f"• {label} : {fa(value)}", "noop", BLUE)]]
-                    + [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"gt:set:{key}:{v}",
-                            GREEN if v == value else RED) for v in options]])
-
-        body = ("🎲 <b>تنظیمات جرئت یا حقیقت این گروه</b>\n"
-                "هر تغییری فقط برای همین گروه است . ادمین‌ها و مالک گروه می‌توانند تغییر دهند .")
-        markup = kb(choice("بازیکن حداکثر", "tf_max", mx, (5, 10, 15))
-                    + choice("تعداد دور", "tf_rounds", rounds, (1, 3, 5))
-                    + choice("زمان هر نوبت ( ثانیه )", "tf_secs", secs, (30, 60, 90))
-                    + [[btn(f"• ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:adult", GREEN if adult else RED)]])
-        return body, markup
+        head = "🎲 <b>تنظیمات جرئت یا حقیقت این گروه</b>\n"
+        if section is None:
+            body = head + "یک بخش را انتخاب کن . تغییرات فقط برای همین گروه است ."
+            rows = [[btn(f"👥 بازیکن حداکثر : {fa(mx)}", "gt:sec:max", BLUE)],
+                    [btn(f"🔁 تعداد دور : {fa(rounds)}", "gt:sec:rounds", BLUE)],
+                    [btn(f"⏱ زمان هر نوبت : {fa(secs)} ثانیه", "gt:sec:secs", BLUE)],
+                    [btn(f"🔞 ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:sec:adult", GREEN if adult else RED)],
+                    [btn("🔙 برگشت", "gt:back", BLUE)]]
+            return body, kb(rows)
+        if section == "adult":
+            body = head + "۱۸+ : وقتی روشن باشد سوال‌های ۱۸+ هم در بازی می‌آید ."
+            rows = [[btn(f"• ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:adult", GREEN if adult else RED)]]
+        else:
+            label, key, value, options = {
+                "max": ("بازیکن حداکثر", "tf_max", mx, (5, 10, 15)),
+                "rounds": ("تعداد دور", "tf_rounds", rounds, (1, 3, 5)),
+                "secs": ("زمان هر نوبت ( ثانیه )", "tf_secs", secs, (30, 60, 90)),
+            }[section]
+            body = head + f"• {label} : {fa(value)}"
+            rows = [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"gt:set:{key}:{v}:{section}",
+                         GREEN if v == value else RED) for v in options]]
+        rows.append([btn("🔙 برگشت", "gt:main", BLUE)])
+        return body, kb(rows)
 
     @router.message(group, cmd("حذف"), lambda m: m.reply_to_message is not None)
     async def delete_one(m: Message, bot: Bot):
@@ -491,26 +504,43 @@ def setup(core):
         if not await can_manage(bot, chat, c.from_user.id):
             return await c.answer("فقط ادمین‌های گروه می‌توانند تغییر دهند .", show_alert=True)
         parts = c.data.split(":")
-        if parts[1] == "set":
+        action, lob = parts[1], LOBBY.get(chat)
+        in_lobby = bool(lob) and lob.get("view") == "settings"
+        section, note = None, None
+        if action == "set":
             await core.xput(chat, parts[2], int(parts[3]))
-        elif parts[1] == "adult":
+            section, note = parts[4], "ذخیره شد ."
+            if lob:
+                lob["max"] = await gsetting(chat, "tf_max")
+        elif action == "adult":
             await core.xput(chat, "adult", not (await core.xget(chat)).get("adult", False))
-        if chat in LOBBY:
-            LOBBY[chat]["max"] = await gsetting(chat, "tf_max")
-            lob = LOBBY[chat]
-            await bot.edit_message_text(lobby_text(lob), chat_id=chat, message_id=lob["msg"],
-                                        reply_markup=lobby_markup())
-        await c.answer("ذخیره شد .")
-        body, markup = await group_panel(chat)
+            section, note = "adult", "ذخیره شد ."
+        elif action == "sec":
+            section = parts[2]
+        elif action == "back":
+            await c.answer()
+            if in_lobby:
+                lob["view"] = "lobby"
+                return await bot.edit_message_text(lobby_text(lob), chat_id=chat, message_id=lob["msg"],
+                                                   reply_markup=lobby_markup())
+            return await c.message.edit_text("تنظیمات بسته شد .")
+        await c.answer(note)
+        body, markup = await group_panel(chat, section)
         await rich.edit(c, body, markup)
 
     @router.callback_query(F.data == "mp:settings")
     async def lobby_settings(c: CallbackQuery, bot: Bot):
-        if not await can_manage(bot, c.message.chat.id, c.from_user.id):
+        """Turns the lobby message itself into the settings panel (no extra message)."""
+        chat = c.message.chat.id
+        lob = LOBBY.get(chat)
+        if not lob:
+            return await c.answer("بازی‌ای در انتظار بازیکن نیست .", show_alert=True)
+        if not await can_manage(bot, chat, c.from_user.id):
             return await c.answer("فقط ادمین‌ها و مالک گروه می‌توانند تغییر دهند .", show_alert=True)
+        lob["view"] = "settings"
         await c.answer()
-        body, markup = await group_panel(c.message.chat.id)
-        await bot.send_message(c.message.chat.id, body, reply_markup=markup)
+        body, markup = await group_panel(chat)
+        await bot.edit_message_text(body, chat_id=chat, message_id=lob["msg"], reply_markup=markup)
 
     @router.callback_query(F.data.startswith("tmr:font:"))
     async def timer_font(c: CallbackQuery, bot: Bot):
@@ -548,8 +578,9 @@ def setup(core):
             return await c.answer("ظرفیت بازی پر است .", show_alert=True)
         lob["players"][c.from_user.id] = c.from_user.full_name
         await c.answer("وارد شدی ✅")
-        await bot.edit_message_text(lobby_text(lob), chat_id=c.message.chat.id, message_id=lob["msg"],
-                                    reply_markup=lobby_markup())
+        if lob.get("view") == "lobby":
+            await bot.edit_message_text(lobby_text(lob), chat_id=c.message.chat.id, message_id=lob["msg"],
+                                        reply_markup=lobby_markup())
 
     @router.callback_query(F.data == "mp:start")
     async def start_mp(c: CallbackQuery, bot: Bot):
@@ -592,7 +623,8 @@ def setup(core):
         await c.answer()
         label = "حقیقت" if kind == "t" else "جرئت"
         await c.message.answer(f"🎲 {who(c.from_user.id, c.from_user.full_name)} ، {label} :\n{question}",
-                               reply_markup=kb([[btn("✅ انجام شد", "mp:done", GREEN)]]))
+                               reply_markup=kb([[btn("✅ پاسخ دادم", "mp:done", GREEN)],
+                                                [btn("⏭ نفر بعد", "mp:next", BLUE)]]))
 
     @router.callback_query(F.data == "mp:done")
     async def done(c: CallbackQuery, bot: Bot):
@@ -602,6 +634,19 @@ def setup(core):
             return await c.answer("الان نوبت تو نیست .", show_alert=True)
         await core.count(chat, "gamept", c.from_user.id, c.from_user.full_name)
         await c.answer("امتیاز +۱")
+        await c.message.edit_reply_markup(reply_markup=None)
+        await advance(bot, chat)
+
+    @router.callback_query(F.data == "mp:next")
+    async def skip(c: CallbackQuery, bot: Bot):
+        """The game's creator (or an admin) moves on to the next player."""
+        chat = c.message.chat.id
+        g = MP.get(chat)
+        if not g:
+            return await c.answer("بازی‌ای در جریان نیست .", show_alert=True)
+        if not await can_manage(bot, chat, c.from_user.id, g["creator"]):
+            return await c.answer("فقط سازنده بازی یا ادمین می‌تواند نفر بعد را بزند .", show_alert=True)
+        await c.answer()
         await advance(bot, chat)
 
     return router
