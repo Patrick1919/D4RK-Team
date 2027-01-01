@@ -8,7 +8,7 @@ from aiogram.types import CallbackQuery, Message
 import flair
 import rich
 from rich import p, table
-from ui import BLUE, GREEN, RED, btn, fa, kb, who
+from ui import BLUE, GREEN, RED, btn, cmd, fa, kb, who
 
 START = time.time()  # when this process started (Render wakes the service, the counter restarts)
 TRUTH = {
@@ -206,7 +206,7 @@ def setup(core):
         return kb(rows)
 
     # ---------- group game ----------
-    @router.message(group, F.text.in_({"جرئت حقیقت", "حقیقت یا جرئت", "جرئت یا حقیقت"}))
+    @router.message(group, cmd("جرئت حقیقت", "حقیقت یا جرئت", "جرئت یا حقیقت"))
     async def start(m: Message):
         adult = await adult_on(m.chat.id)
         hint = "یکی را انتخاب کن . سوال به نفری می‌رسد که دکمه را زده ."
@@ -232,7 +232,7 @@ def setup(core):
         await m.reply("✅ محتوای ۱۸+ " + ("روشن شد ." if on else "خاموش شد ."))
 
     # ---------- status ----------
-    @router.message(F.chat.type.in_({"group", "supergroup", "private"}), F.text.in_({"وضعیت ربات", "ربات"}))
+    @router.message(F.chat.type.in_({"group", "supergroup", "private"}), cmd("وضعیت ربات", "ربات"))
     async def status(m: Message):
         cfg = await core.xget(m.chat.id) if m.chat.type != "private" else {}
         if m.from_user.id == core.OWNER_ID:
@@ -444,11 +444,11 @@ def setup(core):
             return await bot.send_message(chat_id, "🏁 بازی تمام شد ! ممنون که بازی کردید .")
         await next_turn(bot, chat_id)
 
-    @router.message(group, F.text.in_({"جرئت حقیقت گروهی", "بازی گروهی"}))
+    @router.message(group, cmd("جرئت حقیقت گروهی", "بازی گروهی"))
     async def lobby_cmd(m: Message, bot: Bot):
         await open_lobby(bot, m.chat.id, m.from_user.id)
 
-    @router.message(group, F.text == "پایان بازی")
+    @router.message(group, cmd("پایان بازی"))
     async def stop_cmd(m: Message, bot: Bot):
         if await can_manage(bot, m.chat.id, m.from_user.id):
             await stop_game(bot, m.chat.id)
@@ -475,7 +475,7 @@ def setup(core):
                     + [[btn(f"• ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:adult", GREEN if adult else RED)]])
         return body, markup
 
-    @router.message(group, F.text == "حذف", lambda m: m.reply_to_message is not None)
+    @router.message(group, cmd("حذف"), lambda m: m.reply_to_message is not None)
     async def delete_one(m: Message, bot: Bot):
         """Reply to any message (the bot's own too) with "حذف" to delete just that message."""
         if not await can_manage(bot, m.chat.id, m.from_user.id):
@@ -486,7 +486,7 @@ def setup(core):
             return await m.reply("این پیام را نمی‌توانم حذف کنم ( قدیمی‌تر از ۴۸ ساعت یا بدون دسترسی ) .")
         await m.delete()
 
-    @router.message(group, F.text == "تنظیمات جرئت حقیقت")
+    @router.message(group, cmd("تنظیمات جرئت حقیقت"))
     async def group_settings(m: Message, bot: Bot):
         if not await can_manage(bot, m.chat.id, m.from_user.id):
             return

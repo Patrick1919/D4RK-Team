@@ -48,5 +48,20 @@ def pager(page, total, prefix):
     return row
 
 
+# Persian spelling variants and invisible marks: "اب و هوا" and "آب‌وهوا" are the same command
+_MARKS = dict.fromkeys(map(ord, "\u200c\u200d\u200e\u200f\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652"), None)
+_LETTERS = str.maketrans({"آ": "ا", "أ": "ا", "إ": "ا", "ي": "ی", "ك": "ک", "ة": "ه", "ۀ": "ه", "ؤ": "و", "ئ": "ی"})
+
+
+def norm(text):
+    return " ".join((text or "").translate(_MARKS).translate(_LETTERS).split())
+
+
+def cmd(*names):
+    """A filter for exact commands that ignores spelling variants and spaces: "اب و هوا" = "آب و هوا"."""
+    wanted = {norm(n).replace(" ", "") for n in names}
+    return lambda m: norm(getattr(m, "text", None)).replace(" ", "") in wanted
+
+
 def who(uid, name=None):
     return f'<a href="tg://user?id={uid}">{html.escape(name or str(uid))}</a>'

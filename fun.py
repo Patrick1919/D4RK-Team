@@ -9,7 +9,7 @@ from aiogram.types import CallbackQuery, Message
 import flair
 import rich
 from rich import details, p, table
-from ui import BLUE, GREEN, RED, btn, fa, kb, who
+from ui import BLUE, GREEN, RED, btn, cmd, fa, kb, norm, who
 
 DIGITS = {ord(c): str(i) for i, c in enumerate("۰۱۲۳۴۵۶۷۸۹")} | {ord(c): str(i) for i, c in enumerate("٠١٢٣٤٥٦٧٨٩")}
 WEEK = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
@@ -247,16 +247,16 @@ def setup(core):
                    if rows else p("هنوز امتیازی ثبت نشده .")))
 
     # ---- opening commands ----
-    @router.message(group, F.text.in_({"تاریخ", "تاریخ امروز", "ساعت"}))
+    @router.message(group, cmd("تاریخ", "تاریخ امروز", "ساعت"))
     async def date(m: Message):
         await rich.send(m.bot, m.chat.id, await date_card(m.chat.id), None, m.message_id)
 
-    @router.message(group, F.text == "آب و هوا")
+    @router.message(group, cmd("آب و هوا"))
     async def weather_menu(m: Message):
         text, markup = weather_panel()
         await rich.send(m.bot, m.chat.id, text, markup, m.message_id)
 
-    @router.message(group, F.text == "بازی ها")
+    @router.message(group, cmd("بازی ها"))
     async def games_menu(m: Message):
         rows = [[btn(GAME_NAMES["math"], "fun:g:math", GREEN), btn(GAME_NAMES["word"], "fun:g:word", GREEN)],
                 [btn(GAME_NAMES["num"], "fun:g:num", GREEN), btn(GAME_NAMES["type"], "fun:g:type", GREEN)],
@@ -269,9 +269,9 @@ def setup(core):
         await rich.send(m.bot, m.chat.id, p("🎮 <b>بازی‌ها</b>", "یکی را انتخاب کن . برنده هر بازی یک امتیاز می‌گیرد ."),
                         kb(rows), m.message_id)
 
-    @router.message(group, lambda m: re.match(r"^(?:آب و هوا|هوا) (.{2,40})$", m.text or ""))
+    @router.message(group, lambda m: re.match(r"^(?:اب و هوا|هوا) (.{2,40})$", norm(m.text)))
     async def weather(m: Message):
-        city = re.match(r"^(?:آب و هوا|هوا) (.{2,40})$", m.text).group(1).strip()
+        city = re.match(r"^(?:اب و هوا|هوا) (.{2,40})$", norm(m.text)).group(1).strip()
         body = await weather_body(city)
         if body is None:
             return  # unknown place: stay quiet in the group
@@ -279,7 +279,7 @@ def setup(core):
             return await m.reply("سرویس آب و هوا الان جواب نداد . بعداً دوباره امتحان کن .")
         await rich.send(m.bot, m.chat.id, body, None, m.message_id)
 
-    @router.message(group, F.text == "امتیاز امروز")
+    @router.message(group, cmd("امتیاز امروز"))
     async def points(m: Message):
         await rich.send(m.bot, m.chat.id, await points_body(m.chat.id), None, m.message_id)
 
