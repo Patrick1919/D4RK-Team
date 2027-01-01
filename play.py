@@ -1,5 +1,5 @@
 """D4RK Team - truth or dare (normal and 18+), service status, and the owner's pages for them."""
-import asyncio, random, re, time
+import asyncio, html, random, re, time
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -187,6 +187,19 @@ def setup(core):
     async def pool(kind, level, chat_id=None):
         return (TRUTH if kind == "t" else DARE)[level] + await custom(kind, level)
 
+    async def draw(kind, level, chat_id):
+        """A random usable question: blank or letterless entries (e.g. owner typos) are skipped."""
+        items = []
+        for q in await pool(kind, level, chat_id):
+            q = (q or "").strip()
+            if re.search(r"[A-Za-z\u0600-\u06FF]{2}", q):
+                items.append(q)
+        return random.choice(items) if items else None
+
+    def question_html(user, kind, question):
+        label = "حقیقت" if kind == "t" else "جرئت"
+        return f"🎲 {who(user.id, user.full_name)} ، {label} :\n{html.escape(question, quote=False)}"
+
     GKEYS = {"tf_max": "max_players", "tf_rounds": "rounds", "tf_secs": "turn_secs", "tf_font": "clock_font"}
 
     async def gsetting(chat_id, key):
@@ -217,11 +230,12 @@ def setup(core):
         _, kind, level = c.data.split(":")
         if level == "a" and not await adult_on(c.message.chat.id):
             return await c.answer("محتوای ۱۸+ در این گروه خاموش است .", show_alert=True)
-        question = random.choice(await pool(kind, level, c.message.chat.id))
+        question = await draw(kind, level, c.message.chat.id)
+        if question is None:
+            return await c.answer("سوالی برای این بخش پیدا نشد .", show_alert=True)
         remember(c.message.chat.id, question)
-        label = "حقیقت" if kind == "t" else "جرئت"
         await c.answer()
-        await c.message.answer(f"🎲 {who(c.from_user.id, c.from_user.full_name)} ، {label} :\n{question}")
+        await c.message.answer(question_html(c.from_user, kind, question))
 
     @router.message(group, F.text.regexp(r"^(۱۸\+|18\+) (فعال|غیرفعال)$").as_("match"))
     async def adult_toggle(m: Message, match):
@@ -617,12 +631,13 @@ def setup(core):
         _, _, kind, level = c.data.split(":")
         if level == "a" and not g["adult"]:
             return await c.answer("۱۸+ در این گروه خاموش است .", show_alert=True)
-        question = random.choice(await pool(kind, level, chat))
+        question = await draw(kind, level, chat)
+        if question is None:
+            return await c.answer("سوالی برای این بخش پیدا نشد .", show_alert=True)
         remember(chat, question)
         g["stage"] = "answer"
         await c.answer()
-        label = "حقیقت" if kind == "t" else "جرئت"
-        await c.message.answer(f"🎲 {who(c.from_user.id, c.from_user.full_name)} ، {label} :\n{question}",
+        await c.message.answer(question_html(c.from_user, kind, question),
                                reply_markup=kb([[btn("✅ پاسخ دادم", "mp:done", GREEN)],
                                                 [btn("⏭ نفر بعد", "mp:next", BLUE)]]))
 
