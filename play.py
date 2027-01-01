@@ -222,7 +222,7 @@ def setup(core):
         await m.reply("✅ محتوای ۱۸+ " + ("روشن شد ." if on else "خاموش شد ."))
 
     # ---------- status ----------
-    @router.message(F.chat.type.in_({"group", "supergroup", "private"}), F.text == "وضعیت ربات")
+    @router.message(F.chat.type.in_({"group", "supergroup", "private"}), F.text.in_({"وضعیت ربات", "ربات"}))
     async def status(m: Message):
         cfg = await core.xget(m.chat.id) if m.chat.type != "private" else {}
         role = "owner" if m.from_user.id == core.OWNER_ID else (
