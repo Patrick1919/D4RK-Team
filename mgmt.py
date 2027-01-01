@@ -267,11 +267,14 @@ def setup(core):
             else:
                 credit, finish = "تنظیم نشده", "-"
             owner_name = html.escape(owner.username or owner.full_name) if owner else "-"
+            porn_left = int(c.get("porn_expire", 0) - time.time())
+            porn_state = ("غیرفعال" if not c.get("porn") else
+                          f"فعال ( {fa(porn_left // 86400)} روز مانده )" if porn_left > 0 else "بدون شارژ")
             text = ("┄┅━ اطلاعات گروه ━┅┄\n\n"
                     f"• مالک گروه : {owner_name}\n\n• نام گروه : {html.escape(chat.title or '')}\n\n"
                     f"• آیدی عددی : <code>{chat_id}</code>\n\n• اعتبار گروه : {credit}\n\n"
                     f"• پایان اعتبار : {finish}\n\n┄┅━ ضدپورن گروه ━┅┄\n\n"
-                    f"• وضعیت ضدپورن : {'فعال' if c.get('porn') else 'غیرفعال'}\n\n━━ • اعتبار گروه • ━━")
+                    f"• وضعیت ضدپورن : {porn_state}\n\n━━ • اعتبار گروه • ━━")
             return text, kb([[back_manage()]])
         if name in ("lists1", "lists2"):
             first = name == "lists1"

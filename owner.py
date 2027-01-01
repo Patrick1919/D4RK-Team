@@ -85,6 +85,28 @@ def setup(core):
         await m.reply(f"✓ گروه شارژ شد .\n• مدت : {fa(match[1])} روز\n• اعتبار : {await remaining(m.chat.id)}\n"
                       f"• پایان : {stamp(end)}")
 
+    # ---------- anti-porn has its own credit (separate from the group's credit) ----------
+    async def charge_porn(chat_id, days):
+        start = max(time.time(), (await core.xget(chat_id)).get("porn_expire", 0))
+        end = int(start) + days * DAY
+        await core.xput(chat_id, "porn_expire", end)
+        return end
+
+    @router.message(group, F.text.regexp(r"^شارژ ضدپورن (\d{1,4})$").as_("match"))
+    async def group_charge_porn(m: Message, bot: Bot, match: re.Match):
+        if not m.from_user or m.from_user.id != OWNER_ID or await core.get_locks(m.chat.id) is None:
+            return
+        end = await charge_porn(m.chat.id, int(match[1]))
+        await m.reply(f"✓ ضدپورن این گروه شارژ شد .\n• مدت : {fa(match[1])} روز\n• پایان : {stamp(end)}")
+
+    @router.message((F.chat.type == "private") & (F.from_user.id == OWNER_ID), F.text.regexp(r"^شارژ ضدپورن (-\d{5,20}) (\d{1,4})$").as_("match"))
+    async def remote_charge_porn(m: Message, match: re.Match):
+        chat_id = int(match[1])
+        if await core.get_locks(chat_id) is None:
+            return await m.answer("ربات در این گروه نصب نیست .")
+        end = await charge_porn(chat_id, int(match[2]))
+        await m.answer(f"✓ ضدپورن شارژ شد . پایان : {stamp(end)}")
+
     @router.message(group, F.text == "اعتبار")
     async def credit(m: Message, bot: Bot):
         if await core.get_locks(m.chat.id) is not None and await core.sender_is_admin(m, bot):

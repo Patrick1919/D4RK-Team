@@ -192,6 +192,8 @@ def setup(core):
         return level == "vip" or uid not in (await core.xget(m.chat.id))["vip"]
 
     async def check_porn(m, bot, cfg):
+        if cfg.get("porn_expire", 0) < time.time():  # anti-porn is charged on its own
+            return False
         if not any(cfg.get(k) for k in ("porn", "drug", "violence")):
             return False
         kind = next((k for k in ("photo", "video", "animation", "sticker", "video_note", "document")
