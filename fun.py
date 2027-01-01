@@ -93,10 +93,11 @@ def setup(core):
         except Exception:
             return 0
 
-    async def date_card():
+    async def date_card(chat_id):
         now = datetime.now(core.TEHRAN)
         y, mo, d = core.jalali(now)
-        clock = now.strftime("%H:%M").translate(CLOCK_MAPS[await clock_font()])
+        font = (await core.xget(chat_id)).get("tf_font", await clock_font())
+        clock = now.strftime("%H:%M").translate(CLOCK_MAPS[font])
         return (p("📅 تاریخ و ساعت امروز")
                 + table(["مورد", "مقدار"], [
                     ["شمسی", f"{WEEK[now.weekday()]} {fa(d)} {MONTHS[mo]} {fa(y)}"],
@@ -246,7 +247,7 @@ def setup(core):
     # ---- opening commands ----
     @router.message(group, F.text.in_({"تاریخ", "تاریخ امروز", "ساعت"}))
     async def date(m: Message):
-        await rich.send(m.bot, m.chat.id, await date_card(), None, m.message_id)
+        await rich.send(m.bot, m.chat.id, await date_card(m.chat.id), None, m.message_id)
 
     @router.message(group, F.text == "آب و هوا")
     async def weather_menu(m: Message):

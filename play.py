@@ -183,8 +183,17 @@ def setup(core):
         await core.db.run("INSERT INTO tf_settings(k, v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
                           key, str(value))
 
-    async def pool(kind, level):
+    async def pool(kind, level, chat_id=None):
         return (TRUTH if kind == "t" else DARE)[level] + await custom(kind, level)
+
+    GKEYS = {"tf_max": "max_players", "tf_rounds": "rounds", "tf_secs": "turn_secs", "tf_font": "clock_font"}
+
+    async def gsetting(chat_id, key):
+        """This group's value if its admin set one, otherwise the bot owner's default."""
+        cfg = await core.xget(chat_id)
+        if key in cfg:
+            return cfg[key]
+        return await setting(GKEYS[key])
 
     async def adult_on(chat_id):
         return (await core.xget(chat_id)).get("adult", False)
@@ -207,7 +216,7 @@ def setup(core):
         _, kind, level = c.data.split(":")
         if level == "a" and not await adult_on(c.message.chat.id):
             return await c.answer("محتوای ۱۸+ در این گروه خاموش است .", show_alert=True)
-        question = random.choice(await pool(kind, level))
+        question = random.choice(await pool(kind, level, c.message.chat.id))
         remember(c.message.chat.id, question)
         label = "حقیقت" if kind == "t" else "جرئت"
         await c.answer()
@@ -375,6 +384,7 @@ def setup(core):
     # ---------- group game: several players, turns, tags ----------
     def lobby_markup():
         return kb([[btn("✋ ورود", "mp:join", GREEN)],
+                   [btn("⚙️ تنظیمات بازی", "mp:settings", BLUE)],
                    [btn("▶️ شروع بازی", "mp:start", GREEN), btn("⏹ پایان", "mp:stop", RED)]])
 
     def lobby_text(lob):
@@ -388,7 +398,7 @@ def setup(core):
     async def open_lobby(bot, chat_id, uid):
         if chat_id in MP or chat_id in LOBBY:
             return await bot.send_message(chat_id, "یک بازی گروهی در جریان است .")
-        lob = {"creator": uid, "players": {}, "max": await setting("max_players"), "msg": None}
+        lob = {"creator": uid, "players": {}, "max": await gsetting(chat_id, "tf_max"), "msg": None}
         LOBBY[chat_id] = lob
         msg = await bot.send_message(chat_id, lobby_text(lob), reply_markup=lobby_markup())
         lob["msg"] = msg.message_id
@@ -405,7 +415,7 @@ def setup(core):
         uid, name = g["players"][g["idx"]]
         g["turn"] += 1
         g["current"], g["stage"] = uid, "choose"
-        g["secs"], g["rounds"] = await setting("turn_secs"), await setting("rounds")
+        g["secs"], g["rounds"] = await gsetting(chat_id, "tf_secs"), await gsetting(chat_id, "tf_rounds")
         rows = [[btn("🟢 حقیقت عادی", "mp:c:t:n", GREEN), btn("🔴 جرئت عادی", "mp:c:d:n", GREEN)]]
         if g["adult"]:
             rows.append([btn("🔞 حقیقت ۱۸+", "mp:c:t:a", RED), btn("🔞 جرئت ۱۸+", "mp:c:d:a", RED)])
@@ -428,7 +438,7 @@ def setup(core):
         g["idx"] += 1
         if g["idx"] >= len(g["players"]):
             g["idx"], g["round"] = 0, g["round"] + 1
-        if g["round"] > await setting("rounds"):
+        if g["round"] > await gsetting(chat_id, "tf_rounds"):
             MP.pop(chat_id, None)
             return await bot.send_message(chat_id, "🏁 بازی تمام شد ! ممنون که بازی کردید .")
         await next_turn(bot, chat_id)
@@ -441,6 +451,62 @@ def setup(core):
     async def stop_cmd(m: Message, bot: Bot):
         if await can_manage(bot, m.chat.id, m.from_user.id):
             await stop_game(bot, m.chat.id)
+
+    async def group_panel(chat_id):
+        adult = (await core.xget(chat_id)).get("adult", False)
+        mx, rounds = await gsetting(chat_id, "tf_max"), await gsetting(chat_id, "tf_rounds")
+        secs, font = await gsetting(chat_id, "tf_secs"), await gsetting(chat_id, "tf_font")
+        names = ["فارسی", "بولد", "دوتایی", "کد"]
+
+        def choice(label, key, value, options):
+            return ([[btn(f"• {label} : {fa(value)}", "noop", BLUE)]]
+                    + [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"gt:set:{key}:{v}",
+                            GREEN if v == value else RED) for v in options]])
+
+        body = (p("🎲 <b>تنظیمات جرئت یا حقیقت این گروه</b>")
+                + p("هر تغییری فقط برای همین گروه است . ادمین‌ها می‌توانند تغییر دهند ."))
+        markup = kb(choice("بازیکن حداکثر", "tf_max", mx, (5, 10, 15))
+                    + choice("تعداد دور", "tf_rounds", rounds, (1, 3, 5))
+                    + choice("زمان هر نوبت ( ثانیه )", "tf_secs", secs, (30, 60, 90))
+                    + [[btn(f"• فونت ساعت : {names[font]}", "noop", BLUE)],
+                       [btn(f"{'✓ ' if i == font else ''}{name}", f"gt:set:tf_font:{i}",
+                            GREEN if i == font else RED) for i, name in enumerate(names)]]
+                    + [[btn(f"• ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:adult", GREEN if adult else RED)]])
+        return body, markup
+
+    @router.message(group, F.text == "تنظیمات جرئت حقیقت")
+    async def group_settings(m: Message, bot: Bot):
+        if not await can_manage(bot, m.chat.id, m.from_user.id):
+            return
+        body, markup = await group_panel(m.chat.id)
+        await rich.send(bot, m.chat.id, body, markup, m.message_id)
+
+    @router.callback_query(F.data.startswith("gt:"))
+    async def group_cb(c: CallbackQuery, bot: Bot):
+        chat = c.message.chat.id
+        if not await can_manage(bot, chat, c.from_user.id):
+            return await c.answer("فقط ادمین‌های گروه می‌توانند تغییر دهند .", show_alert=True)
+        parts = c.data.split(":")
+        if parts[1] == "set":
+            await core.xput(chat, parts[2], int(parts[3]))
+        elif parts[1] == "adult":
+            await core.xput(chat, "adult", not (await core.xget(chat)).get("adult", False))
+        if chat in LOBBY:
+            LOBBY[chat]["max"] = await gsetting(chat, "tf_max")
+            lob = LOBBY[chat]
+            await bot.edit_message_text(lobby_text(lob), chat_id=chat, message_id=lob["msg"],
+                                        reply_markup=lobby_markup())
+        await c.answer("ذخیره شد .")
+        body, markup = await group_panel(chat)
+        await rich.edit(c, body, markup)
+
+    @router.callback_query(F.data == "mp:settings")
+    async def lobby_settings(c: CallbackQuery, bot: Bot):
+        if not await can_manage(bot, c.message.chat.id, c.from_user.id):
+            return await c.answer("فقط ادمین‌ها و مالک گروه می‌توانند تغییر دهند .", show_alert=True)
+        await c.answer()
+        body, markup = await group_panel(c.message.chat.id)
+        await bot.send_message(c.message.chat.id, body, reply_markup=markup)
 
     @router.callback_query(F.data == "mp:lobby")
     async def lobby_btn(c: CallbackQuery, bot: Bot):
@@ -496,7 +562,7 @@ def setup(core):
         _, _, kind, level = c.data.split(":")
         if level == "a" and not g["adult"]:
             return await c.answer("۱۸+ در این گروه خاموش است .", show_alert=True)
-        question = random.choice(await pool(kind, level))
+        question = random.choice(await pool(kind, level, chat))
         remember(chat, question)
         g["stage"] = "answer"
         await c.answer()
