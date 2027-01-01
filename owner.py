@@ -10,7 +10,11 @@ from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 import rich
 from premium import WORD
 from rich import details, esc, p, table
-from ui import GREEN, RED, btn, fa, kb, who
+from ui import GREEN, RED, btn, fa, kb, notice, who
+
+BOT_RIGHTS = [("change_info", "تغییر اطلاعات گروه"), ("delete_messages", "حذف پیام"),
+              ("ban_users", "محدود کردن کاربر"), ("invite_users", "افزودن عضو"),
+              ("pin_messages", "سنجاق پیام"), ("manage_call", "مدیریت تماس")]
 
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 TRIALS = [0, 1, 3, 7, 30]
@@ -135,6 +139,19 @@ def setup(core):
                 pass
 
     # ---------- being added to a group ----------
+    async def self_admin(chat_id, bot):
+        """Bots cannot promote themselves. The helper account does it when it is an admin of the group."""
+        if not core.helper_ready():
+            return False
+        me = await bot.get_me()
+        try:
+            client = await core.get_helper()
+            await client.edit_admin(chat_id, me.username, **{k: True for k, _ in BOT_RIGHTS})
+            return True
+        except Exception as e:  # noqa: BLE001 - the helper may not be an admin in this group
+            core.log.info("helper could not make the bot admin in %s: %s", chat_id, e)
+            return False
+
     @router.my_chat_member(F.chat.type.in_({"group", "supergroup"}))
     async def added(ev: ChatMemberUpdated, bot: Bot):
         before, after = ev.old_chat_member.status, ev.new_chat_member.status
@@ -145,8 +162,12 @@ def setup(core):
             if after == "administrator":
                 await bot.send_message(ev.chat.id, "• ربات ادمین شد ✓\n• برای نصب بنویسید : «نصب» یا install")
             elif before in ("left", "kicked"):
-                await bot.send_message(ev.chat.id, "• سلام 👋\n• ابتدا ربات را با دسترسی «حذف پیام» و «محدود کردن کاربر» "
-                                                   "ادمین کنید و بعد بنویسید : «نصب»")
+                # on success the helper's promotion fires the admin event, which posts the reply
+                if not await self_admin(ev.chat.id, bot):
+                    rights = "\n".join(f"• {label}" for _, label in BOT_RIGHTS)
+                    await bot.send_message(ev.chat.id, notice("👋", "سلام", [
+                        ("🔑 کار بعدی", "ربات را ادمین کن با این دسترسی‌ها :\n" + rights),
+                        ("➡️ بعدی", "بنویس «نصب»")]))
                 if OWNER_ID:
                     await bot.send_message(OWNER_ID, f"➕ ربات به گروه «{esc(ev.chat.title)}» اضافه شد "
                                                      f"توسط {who(ev.from_user.id, ev.from_user.first_name)}")
