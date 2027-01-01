@@ -168,7 +168,7 @@ def setup(core):
              ("addtoday", "آمار امروز اد")])]
         rows += [[btn("• نجوا 🤫 •", "a:whisper", GREEN), btn("• پاکسازی 🧹 •", "c:s:main", GREEN)],
                  [btn(f"• ریست آمار : {RESET.get(period, period)} •", "a:reset", None)],
-                 [btn("→ بازگشت", "z:s:main", None)]]
+                 [btn("→ بازگشت", "z:s:p1", None)]]
         return p("• بخش مورد نظر را انتخاب نمائید :", "━━━━ آمار بیشتر ━━━━"), kb(rows)
 
     async def whisper_screen(bot, chat_id):
