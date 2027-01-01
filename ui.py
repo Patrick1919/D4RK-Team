@@ -45,6 +45,8 @@ def pager(page, total, prefix):
     row = []
     if page < total - 1:
         row.append(btn("► بخش بعدی", f"{prefix}:{page + 1}"))
+    if total > 1:
+        row.append(btn(f"{page + 1}/{total}", "noop", GREEN))
     if page > 0:
         row.append(btn("بخش قبلی ◄", f"{prefix}:{page - 1}"))
     return row

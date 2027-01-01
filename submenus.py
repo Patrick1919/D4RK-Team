@@ -170,7 +170,7 @@ def setup(core):
             nav = []
             if page < total - 1:
                 nav.append(btn("► بخش بعدی", f"v:o:vipaccess:{page + 1}"))
-            nav.append(btn(f"{total} / {page + 1}", "noop", GREEN))
+            nav.append(btn(f"{page + 1}/{total}", "noop", GREEN))
             if page > 0:
                 nav.append(btn("بخش قبلی ◄", f"v:o:vipaccess:{page - 1}"))
             return title("دسترسی ویژه"), rows + [nav]

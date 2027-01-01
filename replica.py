@@ -72,8 +72,8 @@ def setup(core):
         nav = []
         if page < len(pages) - 1:
             nav.append(btn("► بخش بعدی", f"r:p:{group}:{page + 1}"))
-        if group == "mode":
-            nav.append(btn(f"{len(pages)} / {page + 1}", "noop", GREEN))
+        if len(pages) > 1:
+            nav.append(btn(f"{page + 1}/{len(pages)}", "noop", GREEN))
         if page > 0:
             nav.append(btn("بخش قبلی ◄", f"r:p:{group}:{page - 1}"))
         rows.append(nav)
