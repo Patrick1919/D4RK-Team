@@ -2,6 +2,7 @@
 import asyncio, random, re, time
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Message
 
 import flair
@@ -463,8 +464,8 @@ def setup(core):
                     + [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"gt:set:{key}:{v}",
                             GREEN if v == value else RED) for v in options]])
 
-        body = (p("🎲 <b>تنظیمات جرئت یا حقیقت این گروه</b>")
-                + p("هر تغییری فقط برای همین گروه است . ادمین‌ها می‌توانند تغییر دهند ."))
+        body = ("🎲 <b>تنظیمات جرئت یا حقیقت این گروه</b>\n"
+                "هر تغییری فقط برای همین گروه است . ادمین‌ها و مالک گروه می‌توانند تغییر دهند .")
         markup = kb(choice("بازیکن حداکثر", "tf_max", mx, (5, 10, 15))
                     + choice("تعداد دور", "tf_rounds", rounds, (1, 3, 5))
                     + choice("زمان هر نوبت ( ثانیه )", "tf_secs", secs, (30, 60, 90))
@@ -473,6 +474,17 @@ def setup(core):
                             GREEN if i == font else RED) for i, name in enumerate(names)]]
                     + [[btn(f"• ۱۸+ : {'روشن ✓' if adult else 'خاموش ✗'}", "gt:adult", GREEN if adult else RED)]])
         return body, markup
+
+    @router.message(group, F.text == "حذف", lambda m: m.reply_to_message is not None)
+    async def delete_one(m: Message, bot: Bot):
+        """Reply to any message (the bot's own too) with "حذف" to delete just that message."""
+        if not await can_manage(bot, m.chat.id, m.from_user.id):
+            return
+        try:
+            await bot.delete_message(m.chat.id, m.reply_to_message.message_id)
+        except TelegramAPIError:
+            return await m.reply("این پیام را نمی‌توانم حذف کنم ( قدیمی‌تر از ۴۸ ساعت یا بدون دسترسی ) .")
+        await m.delete()
 
     @router.message(group, F.text == "تنظیمات جرئت حقیقت")
     async def group_settings(m: Message, bot: Bot):

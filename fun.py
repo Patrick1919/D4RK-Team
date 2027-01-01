@@ -14,7 +14,9 @@ from ui import BLUE, GREEN, RED, btn, fa, kb, who
 DIGITS = {ord(c): str(i) for i, c in enumerate("۰۱۲۳۴۵۶۷۸۹")} | {ord(c): str(i) for i, c in enumerate("٠١٢٣٤٥٦٧٨٩")}
 WEEK = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
 MONTHS = ["", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
-CITIES = ["تهران", "مشهد", "اصفهان", "شیراز", "تبریز", "کرج", "لندن", "دبی"]
+CITIES = ["تهران", "مشهد", "اصفهان", "شیراز", "تبریز", "لندن", "دبی", "سیبری", "قطب شمال", "کره شمالی"]
+# places that are not cities: the nearest real city or settlement is used
+PLACES = {"سیبری": "Novosibirsk", "قطب شمال": "Longyearbyen", "کره شمالی": "Pyongyang"}
 WEATHER = {0: "صاف ☀️", 1: "کمی ابری 🌤", 2: "نیمه ابری ⛅", 3: "ابری ☁️", 45: "مه 🌫", 48: "مه یخ‌زده 🌫",
            51: "نم‌نم باران 🌦", 53: "نم‌نم باران 🌦", 55: "نم‌نم سنگین 🌧", 61: "باران خفیف 🌦",
            63: "باران 🌧", 65: "باران شدید 🌧", 71: "برف خفیف 🌨", 73: "برف ❄️", 75: "برف سنگین ❄️",
@@ -114,7 +116,7 @@ def setup(core):
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
                 async with s.get("https://geocoding-api.open-meteo.com/v1/search",
-                                 params={"name": city, "count": 1, "language": "fa"}) as r:
+                                 params={"name": PLACES.get(city, city), "count": 1, "language": "fa"}) as r:
                     places = (await r.json()).get("results") or []
                 if not places:
                     return None
@@ -130,7 +132,7 @@ def setup(core):
         days = [[fa(day), WEATHER.get(code, "—"), f"{fa(round(lo))}° / {fa(round(hi))}°"]
                 for day, code, lo, hi in zip(daily["time"], daily["weather_code"],
                                              daily["temperature_2m_min"], daily["temperature_2m_max"])]
-        return (p(f"━━•── آب و هوای {place.get('name', city)} ──•━━")
+        return (p(f"━━•── آب و هوای {city} ──•━━")
                 + table(["مورد", "وضعیت"], [
                     ["الان", WEATHER.get(now["weather_code"], "—")],
                     ["دما", f"{fa(round(now['temperature_2m']))}° ( حس {fa(round(now['apparent_temperature']))}° )"],
