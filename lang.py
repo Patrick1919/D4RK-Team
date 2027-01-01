@@ -6,7 +6,9 @@ import re
 NOUNS = {"link": "لینک", "photo": "عکس", "video": "فیلم", "gif": "گیف", "sticker": "استیکر", "voice": "ویس",
          "music": "موزیک", "file": "فایل", "forward": "فوروارد", "videonote": "فیلم سلفی", "poll": "نظرسنجی",
          "location": "لوکیشن", "contact": "مخاطب", "hashtag": "هشتگ", "username": "یوزرنیم", "swear": "فحش",
-         "english": "انگلیسی", "media": "رسانه", "all": "همه", "group": "گروه", "porn": "پورن"}
+         "english": "انگلیسی", "media": "رسانه", "all": "همه", "group": "گروه", "porn": "پورن",
+         "mention": "منشن", "phone": "شماره", "inline": "ربات اینلاین", "reply": "ریپلای", "persian": "فارسی",
+         "text": "متن", "story": "استوری", "dice": "تاس", "videonote": "فیلم سلفی"}
 CLEAN_ONLY = {"user": "کاربر", "bot": "ربات", "text": "متن", "service": "پیام سرویس"}
 # Persian -> English, for commands that are one fixed phrase
 EXACT = {
@@ -29,16 +31,28 @@ EXACT = {
     "لیست معاون ها": "nazemlist", "لیست ویژه": "viplist", "لیست مدیران افتخاری": "modlisttest",
     "پاکسازی لیست سکوت": "clean mutelist", "پاکسازی لیست مسدود": "clean banlist",
     "پاکسازی اعضای ویژه": "clean viplist",
+    # tags
+    "تگ همه": "tagall", "تگ کاربران": "tagusers", "تگ مدیران": "tagadmins", "تگ ویژه": "tagvip",
+    "تگ فعال": "tagactive", "تگ غیرفعال": "tagidle", "توقف تگ": "stoptag",
+    # fun and games
+    "سرگرمی": "fun", "تقویم": "calendar", "شعبده": "magic", "به عکس": "toimage", "به استیکر": "tosticker",
+    "بازی ها": "games", "مافیا": "mafia", "مافیای کامل": "fullmafia", "وردل": "wordle", "وردل فارسی": "wordlefa",
+    "اسم فامیل": "familyname", "اسم فامیل کامل": "familyfull", "جرئت حقیقت": "truthdare",
+    "تنظیمات جرئت حقیقت": "tdsettings", "پایان بازی": "endgame", "امتیاز امروز": "todayscore",
+    "ساعت": "time", "تاریخ": "date", "وضعیت ربات": "botstatus",
 }
 # Persian -> English, for commands followed by a value
 PREFIX = {"شارژ": "charge", "فعالسازی": "activate", "فیلتر": "filter", "حذف فیلتر": "unfilter", "فلود": "flood",
           "طول": "maxlength", "اد اجباری": "forceadd", "خوشامد": "welcome", "خداحافظی": "goodbye",
-          "عضویت": "forcejoin", "قفل خودکار": "autolock", "تنظیم لقب": "setrank", "تنظیم عنوان متن": "setcustomtitle"}
+          "عضویت": "forcejoin", "قفل خودکار": "autolock", "تنظیم لقب": "setrank", "تنظیم عنوان متن": "setcustomtitle",
+          "آب و هوا": "weather"}
 # members.py already reads these in English
 NATIVE = {"mute", "unmute", "ban", "unban", "warn", "unwarn", "kick", "setowner", "remowner", "promote", "demote",
           "setnazem", "remnazem", "setvip", "demvip", "manage", "delrank", "remcustomtitle", "mute list",
           "ban list", "ownerlist", "modlist", "nazemlist", "viplist", "modlisttest", "clean mutelist",
           "clean banlist", "clean viplist"}
+TAG_WORDS = {"all": "تگ همه", "users": "تگ کاربران", "admins": "تگ مدیران", "vip": "تگ ویژه",
+             "active": "تگ فعال", "idle": "تگ غیرفعال"}
 BACK = {en: fa for fa, en in EXACT.items() if en not in NATIVE}
 PRE = sorted(((en, fa) for fa, en in PREFIX.items()), key=lambda x: -len(x[0]))
 
@@ -63,6 +77,8 @@ def translate(text):
         return f"پاکسازی {noun}" if noun else None
     if match := re.fullmatch(r"(whisper|games) (on|off)", low):
         return f"{'نجوا گروه' if match[1] == 'whisper' else 'بازی'} {'فعال' if match[2] == 'on' else 'غیرفعال'}"
+    if verb == "tag" and rest in TAG_WORDS:
+        return TAG_WORDS[rest]
     if verb in ("tabchi", "untabchi", "gtabchi", "ungtabchi", "unmanage", "tabchilist"):
         fa = next(k for k, v in EXACT.items() if v == verb)
         return f"{fa} {rest}".strip() if not rest or rest.isdigit() else None
