@@ -112,35 +112,73 @@ def setup(core):
                 + p("برای دیدن آب و هوا بنویس : <code>آب و هوا تهران</code>", "یا یکی از شهرهای زیر را بزن :"))
         return text, kb(rows)
 
+    def wwo_to_wmo(code):
+        """wttr.in uses its own weather codes; map them onto the WMO codes the WEATHER table uses."""
+        code = int(code)
+        if code == 113: return 0
+        if code == 116: return 2
+        if code in (119, 122): return 3
+        if code in (143, 248, 260): return 45
+        if code in (200, 386, 389, 392, 395): return 95
+        if 323 <= code <= 338 or code in (179, 227, 230, 368, 371): return 75 if code >= 329 else 73
+        if 176 <= code <= 185 or 263 <= code <= 284 or 293 <= code <= 320 or 350 <= code <= 377: return 61
+        return 2
+
+    async def fetch_open_meteo(s, lat, lon):
+        base = {"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 3,
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min"}
+        async with s.get("https://api.open-meteo.com/v1/forecast", params={
+                **base, "current": "temperature_2m,apparent_temperature,relative_humidity_2m,"
+                                   "wind_speed_10m,weather_code"}) as r:
+            data = await r.json(content_type=None)
+        if "current" not in data or "daily" not in data:
+            raise ValueError(f"open-meteo: {data.get('reason', 'no current')}")
+        return data["current"], data["daily"]
+
+    async def fetch_wttr(s, query):
+        """Second source, no key needed: wttr.in accepts a city name or «lat,lon»."""
+        async with s.get(f"https://wttr.in/{query}", params={"format": "j1"}) as r:
+            data = await r.json(content_type=None)
+        cc = data["current_condition"][0]
+        now = {"temperature_2m": float(cc["temp_C"]), "apparent_temperature": float(cc["FeelsLikeC"]),
+               "relative_humidity_2m": int(cc["humidity"]), "wind_speed_10m": float(cc["windspeedKmph"]),
+               "weather_code": wwo_to_wmo(cc["weatherCode"])}
+        days = data["weather"][:3]
+        daily = {"time": [d["date"] for d in days],
+                 "weather_code": [wwo_to_wmo(d["hourly"][4]["weatherCode"]) for d in days],
+                 "temperature_2m_min": [float(d["mintempC"]) for d in days],
+                 "temperature_2m_max": [float(d["maxtempC"]) for d in days]}
+        return now, daily
+
     async def weather_body(city):
+        lookup = PLACES.get(city, city)
         try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
-                async with s.get("https://geocoding-api.open-meteo.com/v1/search",
-                                 params={"name": PLACES.get(city, city), "count": 1, "language": "fa"}) as r:
-                    places = (await r.json()).get("results") or []
-                if not places:
-                    return None
-                place = places[0]
-                base = {"latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto",
-                        "daily": "weather_code,temperature_2m_max,temperature_2m_min", "forecast_days": 3}
-                async with s.get("https://api.open-meteo.com/v1/forecast", params={
-                        **base, "current": "temperature_2m,apparent_temperature,relative_humidity_2m,"
-                                           "wind_speed_10m,weather_code"}) as r:
-                    data = await r.json()
-                if "current" not in data:  # the full request was refused: try the simple one
-                    async with s.get("https://api.open-meteo.com/v1/forecast",
-                                     params={**base, "current_weather": "true"}) as r:
-                        data = await r.json()
-                    if "current_weather" not in data or "daily" not in data:
-                        core.log.warning("open-meteo: %s", data.get("reason"))
-                        return "error"
-                    cw = data["current_weather"]
-                    data["current"] = {"temperature_2m": cw["temperature"], "apparent_temperature": cw["temperature"],
-                                       "relative_humidity_2m": None, "wind_speed_10m": cw["windspeed"],
-                                       "weather_code": cw["weathercode"]}
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError):
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as s:
+                places = []
+                try:
+                    async with s.get("https://geocoding-api.open-meteo.com/v1/search",
+                                     params={"name": lookup, "count": 1, "language": "fa"}) as r:
+                        places = (await r.json(content_type=None)).get("results") or []
+                except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                    places = []
+                if not places:  # geocoding down or no match: let wttr.in look the name up itself
+                    try:
+                        now, daily = await fetch_wttr(s, lookup.replace(" ", "+"))
+                    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError):
+                        return None
+                else:
+                    lat, lon = places[0]["latitude"], places[0]["longitude"]
+                    try:
+                        now, daily = await fetch_open_meteo(s, lat, lon)
+                    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError) as e:
+                        core.log.warning("weather: open-meteo failed (%s), trying wttr.in", e)
+                        try:
+                            now, daily = await fetch_wttr(s, f"{lat},{lon}")
+                        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError) as e2:
+                            core.log.warning("weather: wttr.in failed too (%s)", e2)
+                            return "error"
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
             return "error"
-        now, daily = data["current"], data["daily"]
         humidity = "—" if now["relative_humidity_2m"] is None else fa(f"{now['relative_humidity_2m']}٪")
         days = [[fa(day), WEATHER.get(code, "—"), f"{fa(round(lo))}° / {fa(round(hi))}°"]
                 for day, code, lo, hi in zip(daily["time"], daily["weather_code"],
