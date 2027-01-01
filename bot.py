@@ -287,7 +287,7 @@ def build(bot):
     core = sys.modules[__name__]
     dp = Dispatcher()
     import extra, more, mgmt, panel, commands, replica, submenus, members, cleanup, links, helpmenu, miniapp, premium
-    import lang, owner, stats, whisper, fun, play, games2
+    import lang, owner, stats, whisper, fun, play, games2, funzone
     extra_router, extra_mw, extra_init = extra.setup(core)
     more_router, more_mw, more_init = more.setup(core)
     mgmt_router, mgmt_mw, mgmt_touch, mgmt_init = mgmt.setup(core)
@@ -303,13 +303,14 @@ def build(bot):
     fun_router = fun.setup(core)
     play_router = play.setup(core)
     games2_router = games2.setup(core)
+    funzone_router = funzone.setup(core)
     for middleware in (track, message_log, mgmt_mw, panel_mw, more_mw, extra_mw, core.load_white, members_mw, lang.middleware):
         dp.message.outer_middleware(middleware)
     dp.edited_message.outer_middleware(core.load_white)
     dp.edited_message.outer_middleware(more_mw)
     dp.callback_query.outer_middleware(mgmt_touch)
     premium_router, premium_init = premium.setup(core)
-    dp.include_routers(whisper_router, fun_router, games2_router, play_router, premium_router, owner_router, stats_router, mgmt_router, replica_router, links.setup(core),
+    dp.include_routers(whisper_router, fun_router, games2_router, funzone_router, play_router, premium_router, owner_router, stats_router, mgmt_router, replica_router, links.setup(core),
                        helpmenu.setup(core), miniapp.setup(core), cleanup_router, members_router, command_router,
                        submenu_router, panel_router, more_router, extra_router, router)
 

@@ -121,14 +121,27 @@ def setup(core):
                 if not places:
                     return None
                 place = places[0]
+                base = {"latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto",
+                        "daily": "weather_code,temperature_2m_max,temperature_2m_min", "forecast_days": 3}
                 async with s.get("https://api.open-meteo.com/v1/forecast", params={
-                        "latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto",
-                        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
-                        "daily": "weather_code,temperature_2m_max,temperature_2m_min", "forecast_days": 3}) as r:
+                        **base, "current": "temperature_2m,apparent_temperature,relative_humidity_2m,"
+                                           "wind_speed_10m,weather_code"}) as r:
                     data = await r.json()
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError):
+                if "current" not in data:  # the full request was refused: try the simple one
+                    async with s.get("https://api.open-meteo.com/v1/forecast",
+                                     params={**base, "current_weather": "true"}) as r:
+                        data = await r.json()
+                    if "current_weather" not in data or "daily" not in data:
+                        core.log.warning("open-meteo: %s", data.get("reason"))
+                        return "error"
+                    cw = data["current_weather"]
+                    data["current"] = {"temperature_2m": cw["temperature"], "apparent_temperature": cw["temperature"],
+                                       "relative_humidity_2m": None, "wind_speed_10m": cw["windspeed"],
+                                       "weather_code": cw["weathercode"]}
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError):
             return "error"
         now, daily = data["current"], data["daily"]
+        humidity = "—" if now["relative_humidity_2m"] is None else fa(f"{now['relative_humidity_2m']}٪")
         days = [[fa(day), WEATHER.get(code, "—"), f"{fa(round(lo))}° / {fa(round(hi))}°"]
                 for day, code, lo, hi in zip(daily["time"], daily["weather_code"],
                                              daily["temperature_2m_min"], daily["temperature_2m_max"])]
@@ -136,7 +149,7 @@ def setup(core):
                 + table(["مورد", "وضعیت"], [
                     ["الان", WEATHER.get(now["weather_code"], "—")],
                     ["دما", f"{fa(round(now['temperature_2m']))}° ( حس {fa(round(now['apparent_temperature']))}° )"],
-                    ["رطوبت", fa(f"{now['relative_humidity_2m']}٪")],
+                    ["رطوبت", humidity],
                     ["باد", f"{fa(round(now['wind_speed_10m']))} کیلومتر در ساعت"]])
                 + details("سه روز آینده 🗓", table(["روز", "وضعیت", "کمینه / بیشینه"], days), True))
 
