@@ -93,6 +93,14 @@ LINES = {
 }
 
 
+_LAST = {}
+
+
 def pick(role, situation, default=""):
+    """A random line for this rank; never the same line twice in a row."""
     options = LINES.get(role, {}).get(situation) or LINES["user"].get(situation) or [default]
-    return random.choice(options)
+    key = (role, situation)
+    choices = [x for x in options if x != _LAST.get(key)] or options
+    line = random.choice(choices)
+    _LAST[key] = line
+    return line

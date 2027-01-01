@@ -67,6 +67,12 @@ def body_of(text):
     return text.split("\n", 1)[1] if "\n" in text else text
 
 
+BOLD = {ord(str(i)): chr(0x1D7CE + i) for i in range(10)}    # 𝟏𝟐
+DOUBLE = {ord(str(i)): chr(0x1D7D8 + i) for i in range(10)}  # 𝟙𝟚
+MONO = {ord(str(i)): chr(0x1D7F6 + i) for i in range(10)}    # 𝟷𝟸
+FA_DIGITS = {ord(str(i)): chr(0x6F0 + i) for i in range(10)}  # ۱۲
+CLOCK_FONTS = ["فارسی", "بولد", "دوتایی", "کد"]
+CLOCK_MAPS = [FA_DIGITS, BOLD, DOUBLE, MONO]
 GAMES = {}   # chat id -> the game that is running now (one per group)
 GAME_NAMES = {"math": "🧮 ریاضی سریع", "word": "🔤 حدس کلمه", "num": "🔢 حدس عدد", "type": "⌨️ تایپ سریع",
               "riddle": "🧩 معما", "trivia": "❓ مسابقه دانش", "react": "⚡ واکنش سریع",
@@ -80,14 +86,22 @@ def setup(core):
     async def enabled(chat_id):
         return (await core.xget(chat_id)).get("games", True)
 
-    def date_card():
+    async def clock_font():
+        try:
+            rows = await core.db.run("SELECT v FROM tf_settings WHERE k='clock_font'")
+            return int(rows[0][0]) if rows else 0
+        except Exception:
+            return 0
+
+    async def date_card():
         now = datetime.now(core.TEHRAN)
         y, mo, d = core.jalali(now)
+        clock = now.strftime("%H:%M").translate(CLOCK_MAPS[await clock_font()])
         return (p("📅 تاریخ و ساعت امروز")
                 + table(["مورد", "مقدار"], [
                     ["شمسی", f"{WEEK[now.weekday()]} {fa(d)} {MONTHS[mo]} {fa(y)}"],
                     ["میلادی", fa(now.strftime("%Y/%m/%d"))],
-                    ["ساعت (تهران)", fa(now.strftime("%H:%M"))]]))
+                    ["ساعت (تهران)", clock]]))
 
     def weather_panel():
         rows = [[btn(c, f"fun:w:{c}", BLUE) for c in CITIES[i:i + 3]] for i in range(0, len(CITIES), 3)]
@@ -232,7 +246,7 @@ def setup(core):
     # ---- opening commands ----
     @router.message(group, F.text.in_({"تاریخ", "تاریخ امروز", "ساعت"}))
     async def date(m: Message):
-        await rich.send(m.bot, m.chat.id, date_card(), None, m.message_id)
+        await rich.send(m.bot, m.chat.id, await date_card(), None, m.message_id)
 
     @router.message(group, F.text == "آب و هوا")
     async def weather_menu(m: Message):

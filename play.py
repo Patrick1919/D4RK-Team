@@ -1,5 +1,5 @@
 """D4RK Team - truth or dare (normal and 18+), service status, and the owner's pages for them."""
-import asyncio, random, time
+import asyncio, random, re, time
 
 from aiogram import Bot, F, Router
 from aiogram.types import CallbackQuery, Message
@@ -171,7 +171,7 @@ def setup(core):
         rows = await core.db.run("SELECT text FROM tf_questions WHERE kind=? AND level=?", kind, level)
         return [r[0] for r in rows]
 
-    DEFAULTS = {"max_players": 10, "rounds": 3, "turn_secs": 60}
+    DEFAULTS = {"max_players": 10, "rounds": 3, "turn_secs": 60, "clock_font": 0}
 
     async def setting(key):
         await ensure()
@@ -259,13 +259,20 @@ def setup(core):
             rows.append([name, fa(built_in), fa(len(await custom(kind, level)))])
         body = (p("🎲 <b>جرئت یا حقیقت</b>")
                 + table(["بخش", "سوال اصلی", "اضافه‌شده"], rows)
-                + p("برای افزودن سوال یکی از دکمه‌ها را بزن و بعد متن سوال را بفرست . «لغو» یعنی انصراف ."))
+                + p("برای افزودن سوال یکی از دکمه‌ها را بزن . می‌توانی چند خط یا یک فایل .txt بفرستی ، "
+                    "هر خط یک سوال . «پایان» یعنی تمام و «لغو» یعنی انصراف ."))
         mx, rounds, secs = await setting("max_players"), await setting("rounds"), await setting("turn_secs")
 
         def choice(label, key, value, options):
             return ([[btn(f"• {label} : {fa(value)}", "noop", BLUE)]]
                     + [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"o:tf:set:{key}:{v}",
                             GREEN if v == value else RED) for v in options]])
+
+        font = await setting("clock_font")
+        font_names = ["فارسی", "بولد", "دوتایی", "کد"]
+        font_rows = ([[btn(f"• فونت ساعت : {font_names[font]}", "noop", BLUE)]]
+                     + [[btn(f"{'✓ ' if i == font else ''}{name}", f"o:tf:set:clock_font:{i}",
+                             GREEN if i == font else RED) for i, name in enumerate(font_names)]])
 
         markup = kb([[btn("➕ حقیقت عادی", "o:tf:add:t:n", GREEN), btn("➕ جرئت عادی", "o:tf:add:d:n", GREEN)],
                      [btn("➕ حقیقت ۱۸+", "o:tf:add:t:a", GREEN), btn("➕ جرئت ۱۸+", "o:tf:add:d:a", GREEN)],
@@ -274,6 +281,7 @@ def setup(core):
                     + choice("بازیکن حداکثر", "max_players", mx, (5, 10, 15))
                     + choice("تعداد دور", "rounds", rounds, (1, 3, 5))
                     + choice("زمان هر نوبت ( ثانیه )", "turn_secs", secs, (30, 60, 90))
+                    + font_rows
                     + [[btn("→ بازگشت", "o:home", None)]])
         return body, markup
 
@@ -303,17 +311,56 @@ def setup(core):
         body, markup = await tf_page()
         await rich.edit(c, body, markup)
 
+    async def save_questions(kind, level, text):
+        """One question per line; numbers like "3." are dropped; duplicates and empty lines are skipped."""
+        await ensure()
+        known = set(r[0] for r in await core.db.run(
+            "SELECT text FROM tf_questions WHERE kind=? AND level=?", kind, level))
+        known |= set((TRUTH if kind == "t" else DARE)[level])
+        added = skipped = 0
+        for line in text.splitlines():
+            q = " ".join(re.sub(r"^\s*\d+[\).\-]\s*", "", line).split())
+            if not q or len(q) > 400:
+                skipped += bool(q)
+                continue
+            if q in known:
+                skipped += 1
+                continue
+            await core.db.run("INSERT INTO tf_questions(kind, level, text) VALUES(?,?,?)", kind, level, q)
+            known.add(q)
+            added += 1
+        return added, skipped
+
+    def saved_text(added, skipped):
+        return (f"✅ {fa(added)} سوال ذخیره شد .\n• تکراری یا نامعتبر : {fa(skipped)}\n"
+                "برای ادامه بفرست ، برای بستن «پایان» بزن .")
+
     @router.message(private, lambda m: m.from_user is not None and m.from_user.id in ADD and bool(m.text))
     async def tf_add_text(m: Message):
         if m.from_user.id != core.OWNER_ID:
             return
-        if m.text.strip() == "لغو":
+        text = m.text.strip()
+        if text == "لغو":
             ADD.pop(m.from_user.id, None)
             return await m.answer("انصراف ✗")
-        kind, level = ADD.pop(m.from_user.id)
-        await ensure()
-        await core.db.run("INSERT INTO tf_questions(kind, level, text) VALUES(?,?,?)", kind, level, m.text.strip())
-        await m.answer("✅ سوال اضافه شد .")
+        if text == "پایان":
+            ADD.pop(m.from_user.id, None)
+            return await m.answer("✅ تمام شد .")
+        kind, level = ADD[m.from_user.id]
+        added, skipped = await save_questions(kind, level, m.text)
+        await m.answer(saved_text(added, skipped))
+
+    @router.message(private, lambda m: m.from_user is not None and m.from_user.id in ADD and m.document is not None)
+    async def tf_add_file(m: Message, bot: Bot):
+        if m.from_user.id != core.OWNER_ID:
+            return
+        if m.document.file_size and m.document.file_size > 1_000_000:
+            return await m.answer("فایل بزرگ‌تر از ۱ مگابایت است .")
+        file = await bot.get_file(m.document.file_id)
+        data = await bot.download_file(file.file_path)
+        kind, level = ADD[m.from_user.id]
+        added, skipped = await save_questions(kind, level, data.read().decode("utf-8", "ignore"))
+        await m.answer(saved_text(added, skipped))
 
     @router.callback_query(F.data == "o:svc", owner)
     async def svc_owner(c: CallbackQuery):
