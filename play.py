@@ -228,8 +228,8 @@ def setup(core):
         role = "owner" if m.from_user.id == core.OWNER_ID else (
             "mod" if m.from_user.id in (cfg.get("mods") or []) else
             "vip" if m.from_user.id in (cfg.get("vip") or []) else "user")
-        if role == "user":
-            return  # only the owner, admins and VIP get a status reply
+        if role != "owner":
+            return  # only the owner gets a status reply
         await m.answer(f"{flair.pick(role, 'status')}\n{uptime_text()}")
 
     def uptime_text():
