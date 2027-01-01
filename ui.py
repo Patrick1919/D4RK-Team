@@ -1,6 +1,7 @@
 """D4RK Team - the one look shared by every screen.
 Buttons in a row are listed LEFT to RIGHT (Telegram does not mirror keyboards)."""
 import html
+from datetime import datetime
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -66,3 +67,17 @@ def cmd(*names):
 
 def who(uid, name=None):
     return f'<a href="tg://user?id={uid}">{html.escape(name or str(uid))}</a>'
+
+
+def notice(icon, title, rows=()):
+    """The one format for every bot reply that reports a change."""
+    body = "\n".join(f"{label} : {value}" for label, value in rows)
+    return f"{icon} <b>{title}</b>\n━━━━━━━━━━━━" + (f"\n{body}" if body else "")
+
+
+def actor_rows(user, tehran, jalali):
+    """Who made the change, and when (Tehran time, Jalali date)."""
+    now = datetime.now(tehran)
+    y, mo, d = jalali(now)
+    by = who(user.id, user.full_name) if user else "ناشناس"
+    return [("👤 توسط", by), ("🕒 ساعت", now.strftime("%H:%M")), ("📅 تاریخ", f"{y}/{mo:02}/{d:02}")]

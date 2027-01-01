@@ -9,7 +9,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import BanChatMember, RestrictChatMember, UnbanChatMember
 from aiogram.types import CallbackQuery, ChatPermissions, Message
 
-from ui import BLUE, CLOCK_FONT_NAMES, FA, GREEN, RED, btn, kb, onoff, title, who
+from ui import BLUE, CLOCK_FONT_NAMES, FA, GREEN, RED, actor_rows, btn, kb, notice, onoff, title, who
 AUTO_CLOSE = 180  # seconds without a click
 WRONG = "کاربر عزیز اشتباه میزنی :("
 LINK = re.compile(r"(https?://|www\.|t\.me/|telegram\.me/|tg://)", re.I)
@@ -706,10 +706,10 @@ def setup(core):
                 mine = mine | {target.id} if text == "نریپ" else mine - {target.id}
                 data[str(m.from_user.id)] = sorted(mine)
                 await put(chat_id, "nrip_list", data)
-                await m.reply("✅ انجام شد.")
+                await m.reply(notice("✅", "انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali)))
             return True
         match = re.match(r"^(تنظیم ارشد|عزل ارشد|معاف جوین|حذف معاف جوین|معاف اد|حذف معاف اد|"
-                         r"سنجاق|حذف سنجاق|رهایی|لینک|دریافت لینک|تگ|اطلاعات گروه|پیکربندی|لغو پاکسازی)$", text)
+                         r"سنجاق|حذف سنجاق|رهایی|لینک|دریافت لینک|اطلاعات گروه|پیکربندی|لغو پاکسازی)$", text)
         if not match or not await core.sender_is_admin(m, bot):
             return False
         action_ = match[1]
@@ -744,11 +744,6 @@ def setup(core):
             except TelegramAPIError:
                 await m.reply("انجام نشد. ربات دسترسی «دعوت با لینک» لازم داره.")
             return True
-        elif action_ == "تگ":
-            rows = await db.run("SELECT user_id, name FROM stats WHERE chat_id=? GROUP BY user_id LIMIT 50", chat_id)
-            for i in range(0, len(rows), 5):
-                await m.answer(" ".join(who(u, n) for u, n in rows[i:i + 5]))
-            return True
         elif action_ == "اطلاعات گروه":
             count = await bot.get_chat_member_count(chat_id)
             await m.reply(f"• نام گروه : {html.escape(m.chat.title or '')}\n• آیدی : <code>{chat_id}</code>\n• اعضا : {count}")
@@ -758,7 +753,7 @@ def setup(core):
         elif action_ == "لغو پاکسازی":
             await m.reply("پاکسازی متوقف شد ." if core.cancel_purge(chat_id) else "پاکسازی در حال اجرایی وجود ندارد .")
             return True
-        await m.reply("✅ انجام شد.")
+        await m.reply(notice("✅", "انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali)))
         return True
 
     async def middleware(handler, m: Message, data):

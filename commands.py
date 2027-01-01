@@ -5,6 +5,8 @@ from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ChatPermissions, Message
 
+from ui import actor_rows, notice
+
 ALIASES = {"ویدیو": "video", "وویس": "voice", "ریچ": "rich", "زبان": "foreign", "فوروارد": "forward",
            "لینک": "link", "نظرسنجی": "poll", "چک لیست": "checklist", "رسانه": "allmedia",
            "کشتگ": "cashtag", "Cashtag": "cashtag"}
@@ -63,8 +65,9 @@ def setup(core):
             return fn
         return wrap
 
-    async def ok(m):
-        await m.reply("✅ انجام شد.")
+    async def ok(m, text=None):
+        text = text or notice("✅", "انجام شد", actor_rows(m.from_user, core.TEHRAN, core.jalali))
+        await m.reply(text)
 
     names = {label: key for key, (label, _) in core.ALL.items()} | ALIASES
     alt = "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
@@ -83,7 +86,13 @@ def setup(core):
             deny = set((await core.xget(chat_id)).get("vipdeny", []))
             deny = deny - {key} if match[3] == "عادی" else deny | {key}
             await core.xput(chat_id, "vipdeny", list(deny))
-        await ok(m)
+        rows = actor_rows(m.from_user, core.TEHRAN, core.jalali)
+        if match[3]:
+            rows.append(("👥 برای", match[3]))
+        if locking:
+            await ok(m, notice("🔒", f"قفل {match[2]} فعال شد", rows))
+        else:
+            await ok(m, notice("🔓", f"قفل {match[2]} باز شد", rows))
 
     @command(r"^(قفل|باز ?کردن) گروه$")
     async def lock_group(m, bot, match):
@@ -93,7 +102,11 @@ def setup(core):
             can_send_documents=is_open, can_send_audios=is_open, can_send_voice_notes=is_open,
             can_send_video_notes=is_open, can_send_polls=is_open, can_send_other_messages=is_open),
             use_independent_chat_permissions=True)
-        await ok(m)
+        rows = actor_rows(m.from_user, core.TEHRAN, core.jalali)
+        if is_open:
+            await ok(m, notice("🔓", "گروه باز شد", rows))
+        else:
+            await ok(m, notice("🔒", "گروه بسته شد", rows))
 
     @command(r"^(قفل|باز ?کردن) (پورن|مخدر|خشونت)$", "owner")
     async def nsfw(m, bot, match):
@@ -101,7 +114,11 @@ def setup(core):
         await core.mput(m.chat.id, key, match[1] == "قفل")
         if key != "porn" and match[1] == "قفل":
             await core.mput(m.chat.id, "porn", True)
-        await ok(m)
+        rows = actor_rows(m.from_user, core.TEHRAN, core.jalali)
+        if match[1] == "قفل":
+            await ok(m, notice("🔒", f"قفل {match[2]} فعال شد", rows))
+        else:
+            await ok(m, notice("🔓", f"قفل {match[2]} باز شد", rows))
 
     @command(r"^حساسیت بررسی پورن (زیاد|کم)$", "owner")
     async def level(m, bot, match):
