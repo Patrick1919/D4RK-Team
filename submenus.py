@@ -280,7 +280,7 @@ def setup(core):
                     await core.save_locks(chat_id, locks)
                     for key in AUTO_ON:
                         await core.mput(chat_id, key, True)
-                    await c.answer("✅ قفل‌ها و قابلیت‌های لازم فعال شد .")
+                    return await c.answer("✅ انجام شد . قفل‌ها و قابلیت‌های لازم فعال شدند .", show_alert=True)
                 else:
                     await c.answer()
                 return await c.message.edit_text(FEAT_TEXT, reply_markup=feat_markup(await core.mget(chat_id)))
