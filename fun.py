@@ -1,5 +1,5 @@
 """D4RK Team - date card, weather panel (Open-Meteo, no key), game panel and points."""
-import asyncio, random, re
+import asyncio, random, re, time
 from datetime import datetime
 
 import aiohttp
@@ -23,8 +23,22 @@ WORDS = ["کتاب", "تلگرام", "گیتار", "باران", "خورشید",
          "پنجره", "انار", "فوتبال", "دریا", "کوهستان", "موسیقی", "زمستان", "جنگل", "فیلسوف", "معماری"]
 SENTENCES = ["زندگی یعنی حرکت کردن", "ربات مدیریت گروه را تمیز نگه می‌دارد", "امروز هوا خیلی خوب است",
              "کتاب خواندن ذهن را تیز می‌کند", "سریع و دقیق تایپ کن", "دوست خوب در سختی شناخته می‌شود"]
+WORDS += ["ستاره", "پرنده", "جادو", "زمین", "معلم", "قلعه", "ساحل", "مهربان", "دانشگاه", "پرتقال",
+          "هواپیما", "شطرنج", "یخچال", "بختک", "اسب‌سوار", "کاغذ", "مداد", "تابستان", "باغبان", "صندوق"]
+SENTENCES += ["امروز بهترین روز برای شروع دوباره است", "دوست واقعی کسی است که تو را بی‌قید دوست دارد",
+              "هر چیزی که ارزشمند است نیاز به صبر دارد", "کتاب خوب مثل دوست خوب است و همیشه کمک می‌کند",
+              "بدون تمرین هیچ مهارتی به دست نمی‌آید", "صبح زود بیدار شو و روزت را با لبخند شروع کن"]
+RIDDLES = [
+    ("پا دارم ولی راه نمی‌روم ، رو خودم چیز می‌گذارم . من چیستم؟", ["میز"]),
+    ("هرچه بیشتر از من برداری بزرگ‌تر می‌شوم . من چیستم؟", ["گودال", "حفره"]),
+    ("هرچه بیشتر مرا ببینی ، کمتر می‌بینی . من چیستم؟", ["تاریکی"]),
+    ("زبان دارم ولی حرف نمی‌زنم . من چیستم؟", ["کفش"]),
+    ("کلاه دارم ولی سر ندارم . من چیستم؟", ["قارچ"]),
+    ("عقربه دارم ولی زنده نیستم ، صدا دارم ولی حرف نمی‌زنم . من چیستم؟", ["ساعت"]),
+]
 GAMES = {}   # chat id -> the game that is running now (one per group)
-GAME_NAMES = {"math": "🧮 ریاضی سریع", "word": "🔤 حدس کلمه", "num": "🔢 حدس عدد", "type": "⌨️ تایپ سریع"}
+GAME_NAMES = {"math": "🧮 ریاضی سریع", "word": "🔤 حدس کلمه", "num": "🔢 حدس عدد", "type": "⌨️ تایپ سریع",
+              "riddle": "🧩 معما"}
 
 
 def setup(core):
@@ -79,38 +93,67 @@ def setup(core):
 
     def new_game(kind):
         if kind == "math":
-            a, b = random.randint(10, 99), random.randint(2, 19)
-            op = random.choice(["+", "-", "×"])
-            ans = a + b if op == "+" else a - b if op == "-" else a * b
-            return {"ans": str(ans), "secs": 45, "text": f"🧮 <b>ریاضی سریع</b>\nجواب درست را اول بنویس :\n"
-                                                           f"<code>{fa(a)} {op} {fa(b)} = ?</code>"}
+            a, b, c = random.randint(2, 19), random.randint(2, 19), random.randint(2, 9)
+            pick = random.choice(["mul", "sq", "mix"])
+            if pick == "mul":
+                ans, expr = (a + b) * c, f"({fa(a)} + {fa(b)}) × {fa(c)}"
+            elif pick == "sq":
+                n = random.randint(11, 30)
+                ans, expr = n * n, f"{fa(n)}²"
+            else:
+                x, y = random.randint(6, 19), random.randint(2, 9)
+                ans, expr = x * y + a, f"{fa(x)} × {fa(y)} + {fa(a)}"
+            return {"ans": str(ans), "secs": 30, "hint": None,
+                    "text": f"🧮 <b>ریاضی پیشرفته</b>\nجواب درست را اول بنویس :\n<code>{expr} = ?</code>"}
         if kind == "word":
             word = random.choice(WORDS)
-            mask = " ".join([word[0]] + ["_"] * (len(word) - 1))
-            return {"ans": word, "secs": 90, "text": f"🔤 <b>حدس کلمه</b>\nکلمه‌ای با {fa(len(word))} حرف :\n"
-                                                      f"<code>{mask}</code>\nاولین نفری که درست بنویسد برنده است ."}
+            if random.random() < 0.5:
+                letters = list(word)
+                for _ in range(10):
+                    random.shuffle(letters)
+                    if "".join(letters) != word:
+                        break
+                shown, head = " ".join(letters), "🔀 <b>کلمه بهم ریخته</b>\nحروف را مرتب کن و کلمه را بنویس :"
+            else:
+                shown = " ".join([word[0]] + ["_"] * (len(word) - 1))
+                head = f"🔤 <b>حدس کلمه</b>\nکلمه‌ای با {fa(len(word))} حرف :"
+            return {"ans": word, "secs": 60, "text": f"{head}\n<code>{shown}</code>",
+                    "hint": f"💡 راهنما : کلمه با «{word[0]}» شروع می‌شود و {fa(len(word))} حرف دارد ."}
         if kind == "num":
             secret = random.randint(1, 100)
-            return {"ans": str(secret), "secs": 120, "text": "🔢 <b>حدس عدد</b>\nیک عدد بین ۱ تا ۱۰۰ فکر کردم .\n"
-                                                              "عدد بنویس ، من می‌گویم بالاتر یا پایین‌تر ."}
+            return {"ans": str(secret), "secs": 120, "tries": 7,
+                    "text": "🔢 <b>حدس عدد</b>\nیک عدد بین ۱ تا ۱۰۰ فکر کردم . هفت فرصت داری .\n"
+                            "بنویس ، می‌گویم بالاتر یا پایین‌تر و نزدیک یا دور .",
+                    "hint": f"💡 راهنما : عدد {'زوج' if secret % 2 == 0 else 'فرد'} است ."}
+        if kind == "riddle":
+            question, answers = random.choice(RIDDLES)
+            return {"ans": answers[0], "accept": answers, "secs": 75,
+                    "text": f"🧩 <b>معما</b>\n{question}",
+                    "hint": f"💡 راهنما : جواب با «{answers[0][0]}» شروع می‌شود ."}
         sentence = random.choice(SENTENCES)
-        return {"ans": sentence, "secs": 60, "text": f"⌨️ <b>تایپ سریع</b>\nاین جمله را اول و دقیق تایپ کن :\n"
-                                                      f"<code>{sentence}</code>"}
+        return {"ans": sentence, "secs": 60, "hint": f"💡 راهنما : جمله با «{sentence.split()[0]}» شروع می‌شود .",
+                "text": f"⌨️ <b>تایپ سریع</b>\nاین جمله را اول و دقیق تایپ کن :\n<code>{sentence}</code>"}
 
     async def start_game(bot, chat_id, kind):
         if not await enabled(chat_id):
             return await bot.send_message(chat_id, "بازی‌ها توسط مدیر گروه خاموش شده‌اند .")
         if chat_id in GAMES:
             return await bot.send_message(chat_id, "یک بازی در جریان است . صبر کن تمام شود .")
-        game = new_game(kind) | {"kind": kind, "bot": bot, "chat": chat_id}
+        game = new_game(kind) | {"kind": kind, "bot": bot, "chat": chat_id, "started": time.time()}
         GAMES[chat_id] = game
         await bot.send_message(chat_id, game["text"] + f"\n⏱ {fa(game['secs'])} ثانیه فرصت داری .")
+
+        async def hint_later():
+            await asyncio.sleep(game["secs"] / 2)
+            if GAMES.get(chat_id) is game and game.get("hint"):
+                await bot.send_message(chat_id, game["hint"])
 
         async def expire():
             await asyncio.sleep(game["secs"])
             if GAMES.get(chat_id) is game:
                 GAMES.pop(chat_id, None)
                 await bot.send_message(chat_id, f"⏱ وقت تمام شد ! جواب درست : <b>{game['ans']}</b>")
+        asyncio.create_task(hint_later())
         asyncio.create_task(expire())
 
     async def points_body(chat_id):
@@ -135,6 +178,7 @@ def setup(core):
     async def games_menu(m: Message):
         rows = [[btn(GAME_NAMES["math"], "fun:g:math", GREEN), btn(GAME_NAMES["word"], "fun:g:word", GREEN)],
                 [btn(GAME_NAMES["num"], "fun:g:num", GREEN), btn(GAME_NAMES["type"], "fun:g:type", GREEN)],
+                [btn(GAME_NAMES["riddle"], "fun:g:riddle", GREEN)],
                 [btn("🎲 جرئت یا حقیقت", "fun:tf", GREEN)],
                 [btn("👥 جرئت یا حقیقت گروهی", "mp:lobby", GREEN)],
                 [btn("🏆 امتیاز امروز", "fun:pts", BLUE)]]
@@ -187,13 +231,22 @@ def setup(core):
         if game["kind"] == "num":
             if not text.isdigit():
                 return
-            if int(text) != int(game["ans"]):
-                return await m.reply("بالاتر ⬆️" if int(text) < int(game["ans"]) else "پایین‌تر ⬇️")
-        elif text != game["ans"]:
+            guess, secret = int(text), int(game["ans"])
+            if guess != secret:
+                game["tries"] -= 1
+                if game["tries"] <= 0:
+                    GAMES.pop(m.chat.id, None)
+                    return await m.reply(f"😵 فرصت‌ها تمام شد ! عدد درست : <b>{fa(secret)}</b>")
+                diff = abs(guess - secret)
+                side = "بالاتر ⬆️" if guess < secret else "پایین‌تر ⬇️"
+                heat = "🔥 خیلی نزدیک" if diff <= 3 else "🌡 نزدیک" if diff <= 10 else "❄️ دور"
+                return await m.reply(f"{side} • {heat} • فرصت باقی‌مانده : {fa(game['tries'])}")
+        elif text not in game.get("accept", [game["ans"]]):
             return
         GAMES.pop(m.chat.id, None)
-        await core.count(m.chat.id, "gamept", m.from_user.id, m.from_user.full_name)
+        points = 2 if time.time() - game["started"] < game["secs"] / 2 else 1
+        await core.count(m.chat.id, "gamept", m.from_user.id, m.from_user.full_name, points)
         await m.reply(f"🏆 {who(m.from_user.id, m.from_user.full_name)} برنده شد !\n"
-                      f"پاسخ : <b>{game['ans']}</b>\n• امتیاز +۱")
+                      f"پاسخ : <b>{game['ans']}</b>\n• امتیاز +{fa(points)}")
 
     return router
