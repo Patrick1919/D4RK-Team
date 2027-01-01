@@ -220,8 +220,6 @@ def setup(core):
     FEAT_TEXT = "• قابلیت‌های ویژه ( با زدن هر کدام فعال یا غیرفعال می‌شود ) :"
     # label, store, key, default when the group never set it
     FEATURES = [("نجوا", "m", "whisper", True), ("بازی", "m", "games", True),
-                ("ضد خیانت", "m", "betray", False), ("ضد تبچی", "m", "captcha", False),
-                ("ضد ممبر دزد", "m", "thief", False), ("ضد سندر", "m", "sender", False),
                 ("هوش مصنوعی", "m", "ai", False)]
     AUTO_ON = ("whisper", "games", "betray", "captcha", "thief", "sender")  # what «نصب خودکار» switches on
     AUTO_LOCKS = ("link", "username", "mention", "forward", "inline", "phone")  # main locks «نصب خودکار» turns on
