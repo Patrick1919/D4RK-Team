@@ -224,6 +224,7 @@ def setup(core):
                 ("ضد ممبر دزد", "m", "thief", False), ("ضد سندر", "m", "sender", False),
                 ("هوش مصنوعی", "m", "ai", False)]
     AUTO_ON = ("whisper", "games", "betray", "captcha", "thief", "sender")  # what «نصب خودکار» switches on
+    AUTO_LOCKS = ("link", "username", "mention", "forward", "inline", "phone")  # main locks «نصب خودکار» turns on
 
     def feat_markup(cfg):
         rows = [[btn(f"{label} : {'فعال ✓' if cfg.get(key, default) else 'غیرفعال ✗'}", f"v:i:ft:{i}",
@@ -273,9 +274,13 @@ def setup(core):
                     cfg = await core.mget(chat_id)
                     await core.mput(chat_id, key, not cfg.get(key, default))
                 if a[0] == "auto":
+                    locks = dict(await core.get_locks(chat_id) or {})
+                    for key in AUTO_LOCKS:
+                        locks.setdefault(key, "delete")  # a mode the group already chose stays
+                    await core.save_locks(chat_id, locks)
                     for key in AUTO_ON:
                         await core.mput(chat_id, key, True)
-                    await c.answer("✅ قابلیت‌های لازم فعال شد .")
+                    await c.answer("✅ قفل‌ها و قابلیت‌های لازم فعال شد .")
                 else:
                     await c.answer()
                 return await c.message.edit_text(FEAT_TEXT, reply_markup=feat_markup(await core.mget(chat_id)))
