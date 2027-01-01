@@ -209,7 +209,7 @@ def setup(core):
             if n:
                 counts.append([label, fa(n)])
         total = len(await select(chat_id))
-        return (p("━━•── پاکسازی ──•━━", "✵ نوع پاکسازی را انتخاب کنید .", f"پیام‌های قابل پاکسازی : {fa(total)} 🧹")
+        return (p("━━━━━━━━━━━━\n<b>پاکسازی</b>\n━━━━━━━━━━━━", "• نوع پاکسازی را انتخاب کنید .", f"پیام‌های قابل پاکسازی : {fa(total)} 🧹")
                 + details("به تفکیک نوع 🗂", table(["نوع", "تعداد"], counts) if counts else p("چیزی نیست ."))
                 + details("راهنمای دستورها 📖", table(["فارسی", "English"], [
                     ["پاکسازی 100", "clean 100"], ["پاکسازی همه", "clean all"], ["پاکسازی عکس", "clean photo"],
@@ -230,7 +230,7 @@ def setup(core):
                 [btn("• لغو پاکسازی ✗", "c:stop")], back("a:menu")])
         if name == "count":
             rows = [[btn(f"• {fa(n)} پیام", f"c:do:n:{n}", GREEN) for n in COUNTS[i:i + 2]] for i in (0, 2)]
-            return title("تعدادی", "✵ عدد دلخواه : «پاکسازی 250»\n✵ پیام‌های یک نفر : روی پیامش ریپلای کن «پاکسازی کاربر»"), \
+            return title("تعدادی", "• عدد دلخواه : «پاکسازی 250»\n• پیام‌های یک نفر : روی پیامش ریپلای کن «پاکسازی کاربر»"), \
                 kb(rows + [back("c:s:main")])
         if name == "kind":
             keys = list(KINDS)
@@ -240,14 +240,14 @@ def setup(core):
         if name == "list":
             keys = list(LISTS)
             rows = [[btn(f"• {LISTS[k]}", f"c:ask:l.{k}") for k in keys[i:i + 2]] for i in range(0, len(keys), 2)]
-            return title("پاکسازی لیست‌ها", "✵ مخصوص مالک گروه ."), kb(rows + [back("c:s:main")])
+            return title("پاکسازی لیست‌ها", "• مخصوص مالک گروه ."), kb(rows + [back("c:s:main")])
         if name == "member":
             rows = [[btn(f"• {t}", f"c:ask:m.{k}")] for k, t in MEMBERS.items()]
             rows.append([btn("• آزادسازی محدود شده‌ها", "c:ask:l.muted", GREEN)])
-            return title("پاکسازی اعضا", "✵ حذف اعضا به اکانت هلپر نیاز دارد ."), kb(rows + [back("c:s:main")])
+            return title("پاکسازی اعضا", "• حذف اعضا به اکانت هلپر نیاز دارد ."), kb(rows + [back("c:s:main")])
         if name == "self":
             seconds = c.get("selfdel", 0)
-            return title("پیام‌های ربات", "✵ پیام‌هایی که خودِ ربات در گروه می‌فرستد بعد از این زمان پاک می‌شوند "
+            return title("پیام‌های ربات", "• پیام‌هایی که خودِ ربات در گروه می‌فرستد بعد از این زمان پاک می‌شوند "
                          "( پنل‌های باز و بازی‌ها مستثنا هستند ) ."), kb([
                 [btn(f"• پاک شدن خودکار : {SELF_TIMES.get(seconds, f'{seconds} ثانیه')}", "c:cyc:selfdel",
                      GREEN if seconds else RED)],
@@ -255,7 +255,7 @@ def setup(core):
                 switch("گزارش پنل به پیوی مالک", c.get("panelreport", True), "c:t:panelreport"),
                 back("c:s:main")])
         hours = c.get("autoclean", 0)
-        return title("پاکسازی خودکار", "✵ پیام‌ها در بازه‌ی انتخابی خودکار پاک می‌شوند ."), kb([
+        return title("پاکسازی خودکار", "• پیام‌ها در بازه‌ی انتخابی خودکار پاک می‌شوند ."), kb([
             [btn(f"• پاکسازی کل : {AUTO_TIMES[hours]}", "c:cyc:autoclean", GREEN if hours else RED)],
             switch("فقط رسانه‌ها", c.get("automedia"), "c:t:automedia"),
             switch("حذف پیام‌های سرویس", c.get("service"), "c:t:service"),
@@ -305,7 +305,7 @@ def setup(core):
             what = rest[0]
             label = "کل پیام‌ها" if what == "all" else LISTS.get(what[2:]) or MEMBERS[what[2:]]
             back_to = {"a": "main", "l": "list", "m": "member"}[what[0]]
-            await rich.edit(c, title("تأیید پاکسازی", f"✵ «{label}» پاک شود ؟ این کار برگشت ندارد .").replace("\n", "<br>"),
+            await rich.edit(c, title("تأیید پاکسازی", f"• «{label}» پاک شود ؟ این کار برگشت ندارد .").replace("\n", "<br>"),
                                       kb([[btn("✗ خیر", f"c:s:{back_to}"),
                                                         btn("✓ بله", f"c:yes:{what}", GREEN)]]))
             return await c.answer()

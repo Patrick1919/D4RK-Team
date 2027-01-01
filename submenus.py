@@ -1,4 +1,5 @@
 """D4RK Team - install menu and every sub screen of the settings, all with one layout"""
+import roles
 import html, os, re, time
 
 from aiogram import Bot, F, Router
@@ -58,7 +59,7 @@ def setup(core):
         if k == "porn":
             from datetime import datetime
             ready = os.getenv("SIGHTENGINE_USER") and os.getenv("SIGHTENGINE_SECRET")
-            note = ("✵ ضد پورن روی عکس ، فیلم ، گیف ، استیکر و سلفی کار می‌کند ."
+            note = ("• ضد پورن روی عکس ، فیلم ، گیف ، استیکر و سلفی کار می‌کند ."
                     if ready else "⚠️ برای تشخیص تصویر باید SIGHTENGINE_USER و SIGHTENGINE_SECRET تنظیم شود .")
             today = datetime.now(core.TEHRAN).strftime("%Y-%m-%d")
             blocked = (await core.db.run("SELECT COALESCE(SUM(n),0) FROM daystats WHERE chat_id=? AND key='porn' "
@@ -77,7 +78,7 @@ def setup(core):
                     switch("خون‌ریزی", c.get("gore"), "v:t:m:gore")]
             rows += [switch(f"بررسی {label}", key not in c.get("porn_skip", []), f"v:p:m:porn_skip:{key}")
                      for key, label in PORN.items()]
-            return title("ضد پورن", note + "\n✵ بالاتر = سخت‌گیرتر . کاربران : همه ، ویژه : ویژه‌ها هم ، سختگیرانه : مدیران هم .") , rows
+            return title("ضد پورن", note + "\n• بالاتر = سخت‌گیرتر . کاربران : همه ، ویژه : ویژه‌ها هم ، سختگیرانه : مدیران هم .") , rows
         if k in ("thief", "sender", "sms", "dellog", "actlog"):
             names = {"thief": ("ضد ممبر دزد", "لینک دعوت گروه‌های دیگر حذف می‌شود ."),
                      "sender": ("ضد سندر", "پیام از طرف کانال‌ها حذف می‌شود ."),
@@ -88,32 +89,32 @@ def setup(core):
             rows = [switch("وضعیت", c.get(k, k == "actlog"), f"v:t:m:{k}")]
             if k == "thief":
                 rows.append(mode("حالت واکنش", "m", "thiefmode", c.get("thiefmode") or "mute"))
-            return title(name, f"✵ {note}"), rows
+            return title(name, f"• {note}"), rows
         if k == "welcome":
-            return title("خوشامدگویی", "✵ در متن می‌توانید از {name} و {gpname} استفاده کنید ."), [
+            return title("خوشامدگویی", "• در متن می‌توانید از {name} و {gpname} استفاده کنید ."), [
                 switch("وضعیت خوشامد", x.get("welcome_on", True) and bool(x["welcome"]), "v:w:0:0"),
                 [btn("• تنظیم متن خوشامد", "v:q:welcome", GREEN), btn("• متن خداحافظی", "v:q:bye", GREEN)],
                 [btn("• نمایش متن فعلی", "v:show:welcome")],
                 [btn(f"• پاک شدن خودکار : {fa(x.get('welcome_del', 0))} ثانیه", "noop", GREEN)], arrows("x", "welcome_del")]
         if k == "join":
-            return title("عضویت اجباری", "✵ ربات باید در کانال ادمین باشد ."), [
+            return title("عضویت اجباری", "• ربات باید در کانال ادمین باشد ."), [
                 [btn(f"• کانال : {x['channel'] or 'تنظیم نشده'}", "noop", GREEN if x["channel"] else RED)],
                 [btn("• تنظیم کانال", "v:q:channel", GREEN), btn("• خاموش کردن", "v:off:channel")],
                 [btn("• تنظیم متن عضویت", "v:q:jointext", GREEN)]]
         if k == "add":
-            return title("افزودن اجباری", "✵ هر کاربر باید این تعداد عضو اضافه کند تا بتواند پیام بدهد ( ۰ = خاموش ) ."), [
+            return title("افزودن اجباری", "• هر کاربر باید این تعداد عضو اضافه کند تا بتواند پیام بدهد ( ۰ = خاموش ) ."), [
                 [btn(f"• تعداد اد اجباری : {fa(x['add'])} نفر", "noop", GREEN if x["add"] else RED)], arrows("x", "add")]
         if k in ("flood", "long"):
             name = "پیام رگباری" if k == "flood" else "پیام طولانی"
             value = x[k]
             current = x.get(f"{k}mode") or ("mute" if k == "flood" else "delete")
             label = f"تعداد پیام در ۱۰ ثانیه : {value}" if k == "flood" else f"تعداد کاراکتر : {value or 400} کاراکتر"
-            about = ("✵ در این بخش می توانید ارسال پشت سر هم پیام را در گروه محدود کنید ." if k == "flood" else
-                     "✵ در این بخش می توانید پیام هایی با تعداد کاراکتر بیش از حد مجاز را در گروه محدود کنید .")
+            about = ("• در این بخش می توانید ارسال پشت سر هم پیام را در گروه محدود کنید ." if k == "flood" else
+                     "• در این بخش می توانید پیام هایی با تعداد کاراکتر بیش از حد مجاز را در گروه محدود کنید .")
             row = arrows("x", k)
             for i in (1, 4):
                 row[i] = btn(row[i].text, row[i].callback_data, GREEN)
-            return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━•── {name} ──•━━\n{about}", [
+            return (f"• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━━━━━━━━━━━\n<b>{name}</b>\n━━━━━━━━━━━━\n{about}", [
                 [btn(f"| {onoff(value)} |", f"v:on:x:{k}", GREEN if value else RED),
                  btn(f"وضعیت {name}", f"v:on:x:{k}")],
                 [btn(f"| {MODES[current]} پیام |" if current == "delete" else f"| {MODES[current]} |", f"v:c:x:{k}mode"),
@@ -121,43 +122,43 @@ def setup(core):
                 [btn(label, "noop", GREEN)], row])
         if k in ("temp", "temptext"):
             name = "رسانه موقت" if k == "temp" else "متن موقت"
-            text, rows = timer(name, c, k, "زمان پاکسازی", "✵ بعد از این زمان خودکار پاک می‌شود ( ۰ = خاموش ) .")
+            text, rows = timer(name, c, k, "زمان پاکسازی", "• بعد از این زمان خودکار پاک می‌شود ( ۰ = خاموش ) .")
             return text, rows
         if k == "limit":
-            return title("لیمیت پیام", "✵ حداکثر پیام هر عضو در روز ( ۰ = نامحدود ) ."), [
+            return title("لیمیت پیام", "• حداکثر پیام هر عضو در روز ( ۰ = نامحدود ) ."), [
                 [btn(f"• پیام در روز : {fa(c.get('limit', 0))}", "noop", GREEN if c.get("limit") else RED)],
                 arrows("m", "limit")]
         if k == "auto":
             night = x["night"]
             start, end = night or (23, 7)
-            return title("قفل خودکار", "✵ گروه در این ساعت‌ها ( به وقت تهران ) قفل می‌شود ."), [
+            return title("قفل خودکار", "• گروه در این ساعت‌ها ( به وقت تهران ) قفل می‌شود ."), [
                 switch("وضعیت قفل خودکار", night, "v:night:t:0"),
                 [btn("‹", "v:night:s:-1"), btn(f"شروع : {fa(start)}", "noop", GREEN), btn("›", "v:night:s:1")],
                 [btn("‹", "v:night:e:-1"), btn(f"پایان : {fa(end)}", "noop", GREEN), btn("›", "v:night:e:1")]]
         if k == "words":
             words = x["words"]
             shown = "\n".join(html.escape(w) for w in words[:60]) or "لیست خالی است !"
-            return title("فیلتر کلمات", f"✵ کلمات فیلتر ({fa(len(words))}) :\n{shown}"), [
+            return title("فیلتر کلمات", f"• کلمات فیلتر ({fa(len(words))}) :\n{shown}"), [
                 [btn("• افزودن کلمه", "v:q:addfilter", GREEN), btn("• حذف کلمه", "v:q:delfilter")],
                 [btn("• پاکسازی لیست", "c:ask:l.words")]]
         if k in ("vip", "up"):
             ids = x.get("vip" if k == "vip" else "mods", [])
             listed = "\n".join(who(i) for i in ids[:40]) or "لیست خالی است !"
             if k == "vip":
-                return title("حالت ویژه گروه", f"✵ اعضای ویژه ({fa(len(ids))}) :\n{listed}\n\nروی کاربر ریپلای کن : ویژه / حذف ویژه"), [
+                return title("حالت ویژه گروه", f"• اعضای ویژه ({fa(len(ids))}) :\n{listed}\n\nروی کاربر ریپلای کن : ویژه / حذف ویژه"), [
                     switch("اعمال قفل‌ها روی ویژه‌ها", c.get("limit_vip"), "v:t:m:limit_vip"),
                     [btn("• دسترسی ویژه‌ها", "v:o:vipaccess:0", GREEN), btn("• پاکسازی ویژه‌ها", "c:ask:l.vip")]]
-            return title("ترفیع خودکار", f"✵ مدیران ربات ({fa(len(ids))}) :\n{listed}\n\nروی کاربر ریپلای کن : ترفیع / عزل"), [
+            return title("ترفیع خودکار", f"• مدیران ربات ({fa(len(ids))}) :\n{listed}\n\nروی کاربر ریپلای کن : ترفیع / عزل"), [
                 [btn("• دسترسی مدیران", "z:s:admins", GREEN), btn("• پاکسازی مدیران", "c:ask:l.mods")]]
         if k == "report":
             on = c.get("ar_cats", [])
             rows = [switch(label, key in on, f"v:p:m:ar_cats:{key}") for key, (label, _) in REPORT.items()]
             rows.append(mode("واکنش", "m", "ar_mode", c.get("ar_mode") or "delete", REPORT_MODES))
             rows.append([btn("• افزودن عبارت", "v:q:addreport", GREEN), btn("• پاک کردن عبارت‌ها", "v:off:ar_words")])
-            return title("ضد ریپورت", "✵ محتوایی که باعث ریپورت شدن گروه می‌شود حذف می‌شود "
+            return title("ضد ریپورت", "• محتوایی که باعث ریپورت شدن گروه می‌شود حذف می‌شود "
                          f"( تشخیص بر اساس عبارت است ) .\nعبارت‌های سفارشی : {fa(len(c.get('ar_words', [])))}"), rows
         if k == "service":
-            return title("سرویس تلگرام", "✵ پیام‌های سرویس انتخاب‌شده حذف می‌شوند ."), [
+            return title("سرویس تلگرام", "• پیام‌های سرویس انتخاب‌شده حذف می‌شوند ."), [
                 switch(f"حذف سرویس {label}", key in c.get("svc", []), f"v:p:m:svc:{key}") for key, label in SERVICES.items()]
         if k == "vipaccess":
             keys = [key for key in core.ALL if key != "allmedia"]
@@ -175,7 +176,7 @@ def setup(core):
             return title("دسترسی ویژه"), rows + [nav]
         if k == "perms":
             perms = (await bot.get_chat(chat_id)).permissions
-            return title("دسترسی گروه", "✵ دسترسی همه‌ی اعضای عادی گروه ."), [
+            return title("دسترسی گروه", "• دسترسی همه‌ی اعضای عادی گروه ."), [
                 switch(label, getattr(perms, key), f"v:r:{key}:0") for key, label in PERMS.items()]
         return title("تنظیمات"), []
 
@@ -242,7 +243,7 @@ def setup(core):
 
     @router.message(F.chat.type.in_({"group", "supergroup"}), F.text == "نصب")
     async def install(msg: Message, bot: Bot):
-        if not await core.sender_is_admin(msg, bot):
+        if not await core.can_setup(msg, bot):
             return
         me = await bot.get_chat_member(msg.chat.id, bot.id)
         if not (getattr(me, "can_delete_messages", False) and getattr(me, "can_restrict_members", False)):
@@ -251,7 +252,7 @@ def setup(core):
         if first:
             await core.save_locks(msg.chat.id, {})
         period = (await core.mget(msg.chat.id)).get("statreset", 7)
-        await msg.reply(f"◄ آمار کل گروه بروزرسانی شد !\n• مدت زمان ریست : {period or 'هرگز'}"
+        await msg.reply(f"• آمار کل گروه بروزرسانی شد !\n• مدت زمان ریست : {period or 'هرگز'}"
                         f"{' روز' if period else ''}\n{await core.on_install(msg, bot)}")
         await msg.reply("• برای ورود به بخش نصب دکمه‌ی «نصب» را بزن :",
                         reply_markup=kb([[btn("• نصب 🚀", "v:i:menu", GREEN)]]))
@@ -259,7 +260,7 @@ def setup(core):
     @router.callback_query(F.data.startswith("v:"))
     async def click(c: CallbackQuery, bot: Bot):
         chat_id, uid = c.message.chat.id, c.from_user.id
-        if not await core.is_admin(bot, chat_id, uid) or await core.get_locks(chat_id) is None:
+        if not (await core.is_admin(bot, chat_id, uid) or roles.is_seller(uid)) or await core.get_locks(chat_id) is None:
             return await c.answer("فقط مدیرها", show_alert=True)
         _, act, *a = c.data.split(":")
         page, toast, alert = 0, None, False
@@ -303,7 +304,7 @@ def setup(core):
                 return await c.answer(html.unescape(text)[:200], show_alert=True)
             if act == "q":
                 core.ask(chat_id, uid, a[0])
-                return await c.answer("✵ لطفا ظرف 2 دقیقه متن موردنظر را در گروه ارسال کنید .", show_alert=True)
+                return await c.answer("• لطفا ظرف 2 دقیقه متن موردنظر را در گروه ارسال کنید .", show_alert=True)
             if act == "o":
                 k, page = a[0], int(a[1])
                 if k == "porn" and (await core.xget(chat_id)).get("porn_expire", 0) < time.time():

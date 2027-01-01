@@ -52,7 +52,7 @@ def setup(core):
             async def run(m: Message, bot: Bot, match: re.Match):
                 if await core.get_locks(m.chat.id) is None or not m.from_user:
                     return
-                if not await core.sender_is_admin(m, bot):
+                if not await core.can_setup(m, bot):
                     return
                 if level == "owner":
                     if not await core.is_owner(bot, m.chat.id, m.from_user.id):

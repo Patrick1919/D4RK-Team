@@ -221,7 +221,7 @@ def setup(core):
             "fields": {k: value_of(f, x, m) for k, f in FIELDS.items()},
             "full": [{"title": t, "fields": [{k: v for k, v in f.items() if k != "store"} for f in fields]}
                      for t, fields in FULL],
-            "porn": {"ready": bool(os.getenv("SIGHTENGINE_USER") and os.getenv("SIGHTENGINE_SECRET")),
+            "porn": {"ready": bool(core.sight_accounts()),
                      "porn": bool(m.get("porn")), "drug": bool(m.get("drug")), "violence": bool(m.get("violence"))},
             "report": [{"key": k, "label": v[0], "note": REPORT_NOTES[k], "on": k in m.get("ar_cats", [])}
                        for k, v in REPORT.items()],

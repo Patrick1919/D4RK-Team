@@ -64,15 +64,15 @@ def setup(core):
 
     async def card(chat_id):
         end = (await core.xget(chat_id))["expire"]
-        return (p("━━•── اعتبار گروه ──•━━")
+        return (p("━━━━━━━━━━━━\n<b>اعتبار گروه</b>\n━━━━━━━━━━━━")
                 + table(["مورد", "مقدار"], [["اعتبار باقی‌مانده", await remaining(chat_id)],
                                             ["پایان اعتبار", stamp(end)], ["آیدی گروه", f"<code>{chat_id}</code>"]])
                 + details("روش تمدید 💳", p("کد شارژ را از مالک ربات بگیرید و در گروه بنویسید :",
                                             "<code>فعالسازی CODE</code>   |   <code>activate CODE</code>"), True))
 
     def support_row():
-        url = os.getenv("SUPPORT_URL") or (f"tg://user?id={OWNER_ID}" if OWNER_ID else None)
-        return [[btn("• تمدید اعتبار 💳", style=GREEN, url=url)]] if url and url.startswith("http") else []
+        # renewal always goes to the bot owner's account
+        return [[btn("◇ تمدید ربات", style=GREEN, url=f"tg://user?id={OWNER_ID}")]] if OWNER_ID else []
 
     group = F.chat.type.in_({"group", "supergroup"})
 
@@ -178,7 +178,7 @@ def setup(core):
         total = (await db.run("SELECT COALESCE(SUM(n),0) FROM stats"))[0][0]
         unused = (await db.run("SELECT COUNT(*) FROM codes WHERE used_by=0"))[0][0]
         helper = "وصل ✓" if core.helper_ready() else "تنظیم نشده ✗"
-        body = (p("👑 ━━•── پنل مالک ربات ──•━━")
+        body = (p("👑 ━━━━━━━━━━━━\n<b>پنل مالک ربات</b>\n━━━━━━━━━━━━")
                 + table(["مورد", "مقدار"], [["گروه‌ها", fa(len(chats))], ["شارژ فعال", fa(active)],
                                             ["بدون اعتبار", fa(len(chats) - active)], ["پیام امروز", fa(msgs)],
                                             ["کل پیام‌ها", fa(total)], ["کد شارژ استفاده نشده", fa(unused)]])
@@ -229,14 +229,14 @@ def setup(core):
         rows = await db.run("SELECT code, days FROM codes WHERE used_by=0 ORDER BY made DESC LIMIT 20")
         listed = table(["کد", "روز"], [[f"<code>{c}</code>", fa(d)] for c, d in rows]) if rows else \
             p("کد استفاده نشده‌ای نداری .")
-        body = (p("💳 ━━•── کدهای شارژ ──•━━", "روی کد بزن تا کپی شود . هر کد فقط یک بار کار می‌کند .") + listed)
+        body = (p("💳 ━━━━━━━━━━━━\n<b>کدهای شارژ</b>\n━━━━━━━━━━━━", "روی کد بزن تا کپی شود . هر کد فقط یک بار کار می‌کند .") + listed)
         return body, kb([[btn(f"ساخت کد {fa(d)} روزه", f"o:new:{d}", GREEN) for d in (30, 90)],
                          [btn(f"ساخت کد {fa(d)} روزه", f"o:new:{d}", GREEN) for d in (180, 365)],
                          [btn("• حذف کدهای استفاده نشده", "o:purge")], [btn("→ بازگشت", "o:home", None)]])
 
     def sub_page():
         on, days = subscription(), conf.get("trialdays", 3)
-        body = p("⚙️ ━━•── اشتراک ──•━━",
+        body = p("⚙️ ━━━━━━━━━━━━\n<b>اشتراک</b>\n━━━━━━━━━━━━",
                  "وقتی روشن باشد ، گروه بدون اعتبار محافظت نمی‌شود .",
                  "⚠️ قبل از روشن کردن ، گروه‌های فعلی را شارژ کن .")
         return body, kb([[btn(f"• سیستم اشتراک : {'روشن ✓' if on else 'خاموش ✗'}", "o:subtoggle", GREEN if on else RED)],
@@ -247,7 +247,7 @@ def setup(core):
         rows = [[f'<tg-emoji emoji-id="{i}">{c}</tg-emoji>', f"همه‌ی {c}"] for c, i in core.premium.items()
                 if not c.startswith(WORD)]
         rows += [["✨", f"دکمه‌های «{esc(c[len(WORD):])}»"] for c in core.premium if c.startswith(WORD)]
-        body = (p("✨ ━━•── ایموجی پریمیوم ──•━━",
+        body = (p("✨ ━━━━━━━━━━━━\n<b>ایموجی پریمیوم</b>\n━━━━━━━━━━━━",
                   "• لینک یک ست ایموجی پریمیوم ( t.me/addemoji/... ) را بفرست ← همه‌ی ایموجی‌های آن ست ثبت می‌شود .",
                   "• یا الان یک ایموجی پریمیوم برایم بفرست :",
                   "• فقط ایموجی ← هر جا همان ایموجی ساده هست ، پریمیوم می‌شود .",
@@ -395,24 +395,44 @@ def setup(core):
         await c.answer(toast)
 
     # ---------- expiry reminders ----------
+    async def owner_line(bot, chat_id):
+        names = []
+        try:
+            names += [who(a.user.id, a.user.full_name) for a in await bot.get_chat_administrators(chat_id)
+                      if a.status == "creator"]
+        except TelegramAPIError:
+            pass
+        names += [who(u) for u in (await core.xget(chat_id)).get("owners", [])]
+        return "، ".join(dict.fromkeys(names)) or "—"
+
+    async def expiry_card(bot, chat_id, end, expired_now):
+        rule = "━━━━━━━━━━━━"
+        head = "⛔️ <b>اعتبار گروه تمام شد</b>" if expired_now else "⏳ <b>اعتبار گروه رو به پایان است</b>"
+        text = (f"{rule}\n{head}\n{rule}\n"
+                f"👑 مالک گروه : {await owner_line(bot, chat_id)}\n"
+                f"🕒 اعتبار باقی‌مانده : {await remaining(chat_id)}\n"
+                f"📅 پایان : {stamp(end)}\n\n"
+                "برای تمدید دکمه‌ی زیر را بزن یا کد شارژ را در گروه بنویس : «فعالسازی CODE»")
+        return text, kb(support_row()) if support_row() else None
+
     async def remind(bot):
+        """Once a day, for the last three days of every subscribed group, until it is renewed."""
         while True:
             await asyncio.sleep(3600)
             try:
                 if not subscription():
                     continue
+                today = datetime.now(core.TEHRAN).strftime("%Y-%m-%d")
                 for (chat_id,) in await db.run("SELECT chat_id FROM groups"):
                     x = await core.xget(chat_id)
-                    left = x["expire"] - time.time()
-                    mark = f"{x['expire']}:{'out' if left <= 0 else 'soon'}"
-                    if not x["expire"] or left > 3 * DAY or x.get("reminded") == mark:
+                    if not x.get("expire") or x["expire"] - time.time() > 3 * DAY:
                         continue
-                    await core.xput(chat_id, "reminded", mark)
-                    text = "⛔️ اعتبار گروه تمام شد ." if left <= 0 else \
-                        f"⏳ اعتبار گروه رو به پایان است : {await remaining(chat_id)}"
+                    if x.get("reminded_day") == today:
+                        continue
+                    await core.xput(chat_id, "reminded_day", today)
+                    text, markup = await expiry_card(bot, chat_id, x["expire"], x["expire"] <= time.time())
                     try:
-                        await bot.send_message(chat_id, text + "\nبرای تمدید : «اعتبار»",
-                                               reply_markup=kb(support_row()) if support_row() else None)
+                        await bot.send_message(chat_id, text, reply_markup=markup)
                     except TelegramAPIError:
                         pass
             except Exception:

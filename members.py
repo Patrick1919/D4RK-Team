@@ -284,7 +284,7 @@ def setup(core):
         if text in SHOW:
             key = SHOW[text]
             entries = await listed(chat_id, key)
-            body = "\n".join(entries[:60]) if entries else "✵ لیست خالی است !"
+            body = "\n".join(entries[:60]) if entries else "• لیست خالی است !"
             return await m.reply(f"• لیست {NAMES[key]} :\n\n{body}")
         if not (m.sender_chat or await core.is_owner(bot, chat_id, m.from_user.id)):
             return await m.reply("فقط مالک گروه")
@@ -322,12 +322,12 @@ def setup(core):
                 f"✯ اخطار کاربر : {fa(warns[0][0] if warns else 0)} از {fa(c.get('warn_limit', core.WARN_LIMIT))}\n"
                 f"✯ اد اجباری : {'معاف' if uid in x.get('free_add', []) else ('فعال' if x['add'] else 'غیرفعال')}\n"
                 f"✯ تعداد اد اجباری : {fa(added[0][0] if added else 0)}\n\n━━ وضعیت مقامی ━━\n"
-                f"◈ رئیس ربات : {yes(uid == OWNER_ID)}\n◈ سودو : {yes(uid in SUDO)}\n"
-                f"◈ مالک گروه : {yes(member.status == 'creator')}\n◈ مالک ارشد : {yes(uid in x.get('owners', []))}\n"
-                f"◈ معاون : {yes(uid in x.get('deputies', []))}\n"
-                f"◈ ادمین : {yes(member.status == 'administrator' or uid in x.get('mods', []))}\n"
-                f"◈ عضو ویژه : {yes(uid in x['vip'])}\n\n"
-                f"◈ لقب کاربر : {html.escape(x.get('titles', {}).get(str(uid), 'ندارد'))}")
+                f"• رئیس ربات : {yes(uid == OWNER_ID)}\n• سودو : {yes(uid in SUDO)}\n"
+                f"• مالک گروه : {yes(member.status == 'creator')}\n• مالک ارشد : {yes(uid in x.get('owners', []))}\n"
+                f"• معاون : {yes(uid in x.get('deputies', []))}\n"
+                f"• ادمین : {yes(member.status == 'administrator' or uid in x.get('mods', []))}\n"
+                f"• عضو ویژه : {yes(uid in x['vip'])}\n\n"
+                f"• لقب کاربر : {html.escape(x.get('titles', {}).get(str(uid), 'ندارد'))}")
         return text, member
 
     async def view(bot, chat_id, name, uid):
@@ -336,7 +336,7 @@ def setup(core):
             return text, kb([[btn("• پنل مدیریت کاربر", f"u:m:{uid}", GREEN)], [btn("بستن ↺", "close")]])
         x = await core.xget(chat_id)
         member = await bot.get_chat_member(chat_id, uid)
-        head = f"◈ کاربر : {who(uid, member.user.full_name)}\n◈ آیدی : <code>{uid}</code>"
+        head = f"• کاربر : {who(uid, member.user.full_name)}\n• آیدی : <code>{uid}</code>"
         if name == "m":
             return title("مدیریت کاربر", head), kb([
                 [btn("تنظیم دسترسی", f"u:c:{uid}"), btn("تنظیم ادمین", f"u:a:{uid}")],
@@ -368,7 +368,7 @@ def setup(core):
             cells = [btn(f"{label} : {'✗' if key in off else '✓'}", f"u:q:{key}:{uid}", RED if key in off else GREEN)
                      for key, label in ADMIN_USER_PERMS]
             rows = [cells[i:i + 2] for i in range(0, len(cells), 2)]
-            return title("تنظیم ادمین", head + "\n\n✵ دسترسی این مدیر به دستورهای ربات ."), kb(rows + [back(f"u:m:{uid}")])
+            return title("تنظیم ادمین", head + "\n\n• دسترسی این مدیر به دستورهای ربات ."), kb(rows + [back(f"u:m:{uid}")])
         return title("دسترسی ویژه", head), kb([
             switch("عضو ویژه", uid in x["vip"], f"u:t:vip:{uid}"),
             switch("معاف از عضویت اجباری", uid in x.get("free_join", []), f"u:t:freejoin:{uid}"),

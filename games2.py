@@ -2,7 +2,7 @@
 import asyncio, random, re
 from collections import Counter
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Message
 
@@ -34,7 +34,18 @@ def busy(chat):
 
 
 def nf_valid(value, letter):
-    return bool(value) and value.startswith(letter) and bool(re.fullmatch(r"[\u0621-\u06CC ]+", value))
+    return bool(value) and value.startswith(letter) and bool(re.fullmatch(r"[\u0621-\u06CC\u200c ]+", value))
+
+
+def nf_reason(value, letter):
+    """Why an answer does not count, in plain words (empty string when it counts)."""
+    if not value:
+        return "خالی"
+    if not value.startswith(letter):
+        return f"با «{letter}» شروع نشده"
+    if not nf_valid(value, letter):
+        return "فقط حروف فارسی"
+    return ""
 
 
 def wd_score(guess, word):
@@ -60,16 +71,20 @@ def setup(core):
             await core.count(chat, "gamept", uid, name, points)
 
     # ================= اسم فامیل =================
-    async def nf_start(bot, chat):
+    async def nf_start(bot, chat, host=None):
         if busy(chat):
             return await bot.send_message(chat, "یک بازی دیگر در جریان است .")
         letter = random.choice(NF_LETTERS)
-        g = {"kind": "nf", "letter": letter, "answers": {}, "names": {}, "seq": 1}
+        g = {"kind": "nf", "letter": letter, "answers": {}, "names": {}, "seq": 1, "host": host}
         GAME2[chat] = g
         lines = "\n".join(f"{label}: ..." for label, _ in NF_CATS)
         await bot.send_message(chat, fun.frame("🔤 اسم فامیل", f"حرف این دور : <b>{letter}</b>\n"
-                                               f"جواب‌ها را در یک پیام بفرست به این شکل :\n<code>{lines}</code>\n"
+                                               f"راه سریع : ۸ جواب را به ترتیب با «،» جدا کن ، یا «-» برای خالی :\n"
+                                               f"<code>علی، فاطمه، تهران، ایران، سیب، گربه، قرمز، موز</code>\n"
+                                               f"یا به شکل کامل :\n<code>{lines}</code>\n"
                                                f"⏱ {fa(NF_SECS)} ثانیه فرصت داری . جواب تکراری امتیاز کمتری دارد ."))
+        await bot.send_message(chat, "⏱ وقت تمام شد یا زودتر با دکمه‌ی زیر پایان بده .",
+                               reply_markup=kb([[btn("⏹ پایان زودتر", "nfx:end", RED)]]))
         asyncio.create_task(nf_timer(bot, chat, g["seq"]))
 
     async def nf_timer(bot, chat, seq):
@@ -77,6 +92,17 @@ def setup(core):
         g = GAME2.get(chat)
         if g and g["kind"] == "nf" and g["seq"] == seq:
             await nf_finish(bot, chat)
+
+    @router.callback_query(F.data == "nfx:end")
+    async def nf_stop(c: CallbackQuery, bot: Bot):
+        chat = c.message.chat.id
+        g = GAME2.get(chat)
+        if not g or g["kind"] != "nf":
+            return await c.answer("بازی‌ای در جریان نیست .", show_alert=True)
+        if not (await core.is_admin(bot, chat, c.from_user.id) or c.from_user.id == g.get("host")):
+            return await c.answer("فقط مدیران یا شروع‌کننده‌ی بازی می‌توانند پایان دهند .", show_alert=True)
+        await c.answer()
+        await nf_finish(bot, chat)
 
     async def nf_finish(bot, chat):
         g = GAME2.pop(chat, None)
@@ -92,18 +118,36 @@ def setup(core):
                     scores[uid] += 10 if counts[v] == 1 else 5
         rows = [[who(uid, g["names"][uid]), fa(pts)] for uid, pts in sorted(scores.items(), key=lambda x: -x[1])]
         body = f"حرف : <b>{letter}</b>\n" + (table(["بازیکن", "امتیاز"], rows) if rows else "کسی جواب نداد .")
+        if answers:
+            lines = []
+            for uid, pts in sorted(scores.items(), key=lambda x: -x[1]):
+                words = " · ".join(norm(answers[uid].get(key, "")) or "—" for _, key in NF_CATS)
+                lines.append(f"👤 {who(uid, g['names'][uid])} ({fa(pts)} امتیاز)\n{words}")
+            body += "\n\n" + "\n\n".join(lines)
         await bot.send_message(chat, fun.frame("🏁 پایان اسم فامیل", body))
         for uid, pts in scores.items():
             await award(chat, uid, g["names"][uid], pts // 5)
 
+    def nf_short(text):
+        """Eight answers in order, separated by «،» or new lines; «-» skips one."""
+        parts = [p.strip() for p in re.split(r"[،,\n]", text)]
+        return parts if len(parts) == len(NF_CATS) and all(parts) else None
+
     def nf_running(m):
         g = GAME2.get(m.chat.id)
-        return bool(g and g["kind"] == "nf" and m.text and m.from_user and (":" in m.text or "：" in m.text))
+        if not (g and g["kind"] == "nf" and m.text and m.from_user):
+            return False
+        return ":" in m.text or "：" in m.text or nf_short(m.text) is not None
 
     @router.message(group, nf_running)
     async def nf_answer(m: Message):
         g = GAME2.get(m.chat.id)
         parsed = {}
+        short = nf_short(m.text) if not (":" in m.text or "：" in m.text) else None
+        if short:
+            for (_, key), value in zip(NF_CATS, short):
+                if value not in ("-", "—"):
+                    parsed[key] = norm(value)
         for line in m.text.replace("：", ":").splitlines():
             head, sep, value = line.partition(":")
             key = NF_KEY.get(norm(head))
@@ -111,9 +155,21 @@ def setup(core):
                 parsed[key] = norm(value)
         if not parsed:
             return
-        g["answers"][m.from_user.id] = {**g["answers"].get(m.from_user.id, {}), **parsed}
+        mine = {**g["answers"].get(m.from_user.id, {}), **parsed}
+        g["answers"][m.from_user.id] = mine
         g["names"][m.from_user.id] = m.from_user.full_name
-        await m.reply("✅ ثبت شد")
+        ok_n, bad = 0, []
+        for label, key in NF_CATS:
+            value = norm(mine.get(key, ""))
+            reason = nf_reason(value, g["letter"])
+            if reason:
+                bad.append(f"• {label} : {reason}")
+            else:
+                ok_n += 1
+        text = f"✅ <b>ثبت شد</b> — {fa(ok_n)} از {fa(len(NF_CATS))} جواب معتبر"
+        if bad:
+            text += "\n" + "\n".join(bad[:4]) + ("\n…" if len(bad) > 4 else "")
+        await m.reply(text)
 
     # ================= مافیا =================
     def mf_alive(g):
@@ -398,7 +454,7 @@ def setup(core):
     # ================= شروع از گروه و از پنل بازی‌ها =================
     @router.message(group, cmd("اسم فامیل"))
     async def nf_cmd(m: Message, bot):
-        await nf_start(bot, m.chat.id)
+        await nf_start(bot, m.chat.id, m.from_user.id)
 
     @router.message(group, cmd("مافیا"))
     async def mf_cmd(m: Message, bot):

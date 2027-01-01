@@ -62,7 +62,7 @@ def role_of(cfg, uid, owner_id):
 
 
 def frame(title, body):
-    return f"━━•── {title} ──•━━\n{body}"
+    return f"━━━━━━━━━━━━\n<b>{title}</b>\n━━━━━━━━━━━━\n{body}"
 
 
 def body_of(text):
@@ -145,7 +145,7 @@ def setup(core):
         days = [[fa(day), WEATHER.get(code, "—"), f"{fa(round(lo))}° / {fa(round(hi))}°"]
                 for day, code, lo, hi in zip(daily["time"], daily["weather_code"],
                                              daily["temperature_2m_min"], daily["temperature_2m_max"])]
-        return (p(f"━━•── آب و هوای {city} ──•━━")
+        return (p(f"━━━━━━━━━━━━\n<b>آب و هوای {city}</b>\n━━━━━━━━━━━━")
                 + table(["مورد", "وضعیت"], [
                     ["الان", WEATHER.get(now["weather_code"], "—")],
                     ["دما", f"{fa(round(now['temperature_2m']))}° ( حس {fa(round(now['apparent_temperature']))}° )"],

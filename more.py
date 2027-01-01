@@ -5,6 +5,7 @@ from collections import OrderedDict, defaultdict, deque
 import aiohttp
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
+from sightpool import sight_accounts
 from aiogram.types import (CallbackQuery, ChatMemberUpdated, ChatPermissions, InlineKeyboardButton as B,
                            InlineKeyboardMarkup as K, Message)
 
@@ -25,6 +26,7 @@ def who(u):
 
 
 def setup(core):
+    core.sight_accounts = sight_accounts
     db, router = core.db, Router()
     cache, bans, numbers, boards = {}, defaultdict(deque), {}, {}
     tasks, helper = set(), None
@@ -119,26 +121,62 @@ def setup(core):
             return st.thumbnail, False
         return None, False
 
+    async def sight_call(raw, video, user, secret):
+        """One Sightengine request: (json, http status), or (None, None) when the call itself failed."""
+        form = aiohttp.FormData({"models": "nudity-2.1,recreational_drug,violence,weapon,gore-2.0",
+                                 "api_user": user, "api_secret": secret})
+        form.add_field("media", raw, filename="v.mp4" if video else "m.jpg")
+        if session["s"] is None or session["s"].closed:
+            session["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
+        url = ("https://api.sightengine.com/1.0/video/check-sync.json" if video
+               else "https://api.sightengine.com/1.0/check.json")
+        try:
+            async with session["s"].post(url, data=form) as r:
+                return await r.json(content_type=None), r.status
+        except Exception as e:  # noqa: BLE001 - a timeout on one account must not stop the others
+            core.log.warning("sightengine call: %s", e)
+            return None, None
+
     async def scan(bot, media, video):
         key = media.file_unique_id
         hit = porn_cache.get(key)
         if hit and time.time() - hit[0] < 6 * 3600:
             porn_cache.move_to_end(key)
             return hit[1]
+        pool = core.sight
+        candidates = pool.candidates()
+        if not candidates:
+            await pool.notify_owner(bot, "⚠️ ضدپورن : همه‌ی اکانت‌های Sightengine در دسترس نیستند . "
+                                         "«وضعیت ضدپورن» را بزن یا اکانت تازه اضافه کن .")
+            return None
         buf = await bot.download(media)
         raw = buf.getvalue()
-        form = aiohttp.FormData({"models": "nudity-2.1,recreational_drug,violence,weapon,gore-2.0",
-                                 "api_user": os.getenv("SIGHTENGINE_USER"),
-                                 "api_secret": os.getenv("SIGHTENGINE_SECRET")})
-        form.add_field("media", raw, filename="v.mp4" if video else "m.jpg")
-        if session["s"] is None or session["s"].closed:
-            session["s"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25))
-        url = ("https://api.sightengine.com/1.0/video/check-sync.json" if video
-               else "https://api.sightengine.com/1.0/check.json")
-        async with session["s"].post(url, data=form) as r:
-            res = await r.json()
-        if res.get("status") != "success":
-            core.log.warning("sightengine: %s", res.get("error"))
+        res = None
+        for user, secret in candidates:  # least used first; a failed account is skipped for this media
+            res, status = await sight_call(raw, video, user, secret)
+            if res is None:
+                continue  # network trouble: try the next account
+            if res.get("status") == "success":
+                await pool.ok(user)
+                break
+            err = res.get("error") or {}
+            text = f"{err.get('type', '')} {err.get('message', '')}".lower()
+            if status in (401, 403) or any(w in text for w in ("auth", "forbidden", "unauthor", "invalid key", "secret")):
+                await pool.refused(user)
+                await pool.notify_owner(bot, f"🔑 ضدپورن : کلید اکانت {user} نامعتبر است و از چرخه خارج شد .",
+                                        urgent=True)
+                res = None
+                continue
+            if status == 429 or any(w in text for w in ("quota", "limit", "credit", "subscription")):
+                pause = await pool.quota_out(user)
+                core.log.warning("sightengine %s out of quota, paused %d s", user, pause)
+                res = None
+                continue
+            core.log.warning("sightengine: %s", err)  # the media itself failed: other accounts would fail too
+            return None
+        if res is None or res.get("status") != "success":
+            if not pool.candidates():
+                await pool.notify_owner(bot, "⚠️ ضدپورن : همه‌ی اکانت‌های Sightengine الان از کار افتاده‌اند .")
             return None  # not cached: the next message tries again
         if not video and os.getenv("GOOGLE_VISION_KEY"):
             res["vision"] = await vision(raw)  # a second service: pictures only
@@ -197,7 +235,7 @@ def setup(core):
         return False
 
     async def is_porn(m, bot, cfg):
-        if not (os.getenv("SIGHTENGINE_USER") and os.getenv("SIGHTENGINE_SECRET")):
+        if not sight_accounts():
             return False
         media, video = target(m)
         if not media:

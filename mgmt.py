@@ -1,6 +1,8 @@
 """D4RK Team - panel screens copied button by button from the reference videos, and their behaviour.
 Buttons in a row are listed LEFT to RIGHT (Telegram does not mirror keyboards)."""
 import asyncio, html, re, time
+
+import roles
 from datetime import datetime
 
 from aiogram import Bot, F, Router
@@ -108,7 +110,7 @@ def setup(core):
         return spawn(job())
 
     async def is_owner(bot, chat_id, user_id):
-        if core.OWNER_ID and user_id == core.OWNER_ID:
+        if roles.is_sudo(user_id):
             return True
         if user_id in (await core.xget(chat_id)).get("owners", []):
             return True
@@ -188,7 +190,7 @@ def setup(core):
 
     # ---------- screens ----------
     def main_screen():
-        return ("• به بخش تنظیمات پنلی ربات خوش آمدید :\n━━•── پنل ربات ──•━━", kb([
+        return ("• به بخش تنظیمات پنلی ربات خوش آمدید :\n━━━━━━━━━━━━\n<b>پنل ربات</b>\n━━━━━━━━━━━━", kb([
             [btn("مدیریت 👨‍💻", "z:s:manage", GREEN), btn("تنظیمات ⚙️", "z:s:set", GREEN)],
             [btn("پشتیبانی 👮", "h:support"), btn("راهنما 🗒", "h:main")],
             [btn("تنظیمات هوشمند ⚙️", "w:open", GREEN)],
@@ -242,7 +244,7 @@ def setup(core):
         if name == "main":
             return main_screen()
         if name == "set":
-            return (title("تنظیمات") + "\n✵ در این بخش می توانید با کلیک کردن یکی از دکمه ها تنظیمات ربات قابل اجرا می باشد .",
+            return (title("تنظیمات") + "\n• در این بخش می توانید با کلیک کردن یکی از دکمه ها تنظیمات ربات قابل اجرا می باشد .",
                     kb([[btn("قفل های اصلی 🛡", "p:main:0")], [btn("قفل های رسانه 🗓", "p:media:0")],
                         [btn("حالت های قفل 🔒", "p:mode:0", GREEN)], [btn("حالت های گروه ⚙️", "z:s:p1", GREEN)],
                         [back_main()]]))
@@ -294,15 +296,15 @@ def setup(core):
                      GREEN if i == c.get("clock_font", 0) else RED) for i, name in enumerate(CLOCK_FONT_NAMES)],
                 [back_manage()]])
         if name == "voice":
-            return (title("بخش ویسی") + "\n\n✵ با فعال بودن «فحش ویس» ، پیام‌های صوتی گروه بررسی و در صورت داشتن فحش "
+            return (title("بخش ویسی") + "\n\n• با فعال بودن «فحش ویس» ، پیام‌های صوتی گروه بررسی و در صورت داشتن فحش "
                     "(فارسی/انگلیسی/عربی) حذف می‌شوند .\n( تشخیص گفتار تجربی است )",
                     kb([[btn(f"• فحش ویس : {onoff(c['swearvoice'])} •", "z:t:swearvoice:voice",
                              GREEN if c["swearvoice"] else RED)], [back_manage()]]))
         if name == "nrip":
             row = lambda text, key: [btn(f"• {text} : {onoff(c[key])} •", f"z:t:{key}:nrip", GREEN if c[key] else RED)]
-            return (title("بخش نریپ") + "\n\n✵ افراد داخل لیست نریپ نمی‌توانند روی پیام‌های کسی که آن‌ها را ثبت کرده ریپلای بزنند "
-                    "( پیامشان حذف می‌شود ) .\n✵ حالت نریپ : چه کسانی بتوانند از دستورها ( نریپ / بریپ / لیست نریپ ) استفاده کنند .\n"
-                    "✵ ارسال گزارش : اعلام حذف ریپلای در گروه ؛ پاکسازی گزارش : حذف خودکار آن گزارش بعد از چند ثانیه .",
+            return (title("بخش نریپ") + "\n\n• افراد داخل لیست نریپ نمی‌توانند روی پیام‌های کسی که آن‌ها را ثبت کرده ریپلای بزنند "
+                    "( پیامشان حذف می‌شود ) .\n• حالت نریپ : چه کسانی بتوانند از دستورها ( نریپ / بریپ / لیست نریپ ) استفاده کنند .\n"
+                    "• ارسال گزارش : اعلام حذف ریپلای در گروه ؛ پاکسازی گزارش : حذف خودکار آن گزارش بعد از چند ثانیه .",
                     kb([row("وضعیت", "nrip"), [btn(f"• حالت نریپ : {CHOICES['nrip_mode'][c['nrip_mode']]} •",
                                                    "z:c:nrip_mode:nrip", GREEN)],
                         row("ارسال گزارش", "nrip_report"), row("پاکسازی گزارش", "nrip_clean"),
@@ -313,11 +315,11 @@ def setup(core):
                     kb([[btn(f"• اعمال محدودیت : | {who_limit} |", "z:t:limit_vip:special", GREEN)],
                         [back_manage()]]))
         if name == "reset":
-            return (title("ریست اطلاعات") + "\n\n✵ همه قفل‌ها و تنظیمات این گروه پاک می‌شود (اعتبار می‌ماند).",
+            return (title("ریست اطلاعات") + "\n\n• همه قفل‌ها و تنظیمات این گروه پاک می‌شود (اعتبار می‌ماند).",
                     kb([[btn("بله، ریست کن", "z:a:reset")], [back_manage()]]))
         if name == "betray":
-            return ("• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━•── ضد خیانت ──•━━\n"
-                    "✵ در این بخش می توانید ادمین خیانتکار که الکی ممبرهای گروه را حذف می کند را در گروه توسط ربات شناسایی کنید .",
+            return ("• جهت تنظیم بخش دکمه مورد نظر را انتخاب کنید :\n━━━━━━━━━━━━\n<b>ضد خیانت</b>\n━━━━━━━━━━━━\n"
+                    "• در این بخش می توانید ادمین خیانتکار که الکی ممبرهای گروه را حذف می کند را در گروه توسط ربات شناسایی کنید .",
                     kb([[switch("• قفل خیانت", "betray", "betray")],
                         [btn(f"• زمان بررسی : {fa(c['betray_window'])} ثانیه")],
                         [cycle("• حالت ضد خیانت", "betray_mode", "betray")],
@@ -350,15 +352,15 @@ def setup(core):
                 [btn("لیست ممنوعیت", "z:s:wordlist", GREEN)], [back("ban")]])
         if name == "wordlist":
             words = c["banwords"]
-            text = ("✵ لیست کلمات ممنوعه :\n" + html.escape("\n".join(words))[:3500]) if words \
-                else "✵ لیست کلمات ممنوعه خالی است !"
+            text = ("• لیست کلمات ممنوعه :\n" + html.escape("\n".join(words))[:3500]) if words \
+                else "• لیست کلمات ممنوعه خالی است !"
             return text, kb([[btn("بازگشت ⊵", "z:s:words")]])
         if name == "cmd":
-            text = (title("واکنش دستور") + "\n\n✵ قفل دستورات : کاربر عادی و ویژه نمی‌توانند دستورات فان و کاربردی را اجرا کنند ( ادمین و مالک معافند ).\n"
-                    "✵ قفل ورود : هر کسی وارد گروه شود بلافاصله مسدود می‌شود.\n"
-                    "✵ گزارش مالک : فعالیت‌های ادمین‌ها (بن/سکوت/اخراج/رفع مسدودی) به صورت خصوصی گزارش می‌شود.\n"
-                    "✵ هشدار خصوصی : پیام «حذف شد / اخطار» فقط برای خودِ فرد نمایش داده می‌شود و بقیه‌ی گروه نمی‌بینند.\n"
-                    "✵ حالت/تعداد اخطار : وقتی شمارنده‌ی اخطار یک کاربر به این عدد برسد ، طبق «حالت اخطار» مجازات می‌شود.")
+            text = (title("واکنش دستور") + "\n\n• قفل دستورات : کاربر عادی و ویژه نمی‌توانند دستورات فان و کاربردی را اجرا کنند ( ادمین و مالک معافند ).\n"
+                    "• قفل ورود : هر کسی وارد گروه شود بلافاصله مسدود می‌شود.\n"
+                    "• گزارش مالک : فعالیت‌های ادمین‌ها (بن/سکوت/اخراج/رفع مسدودی) به صورت خصوصی گزارش می‌شود.\n"
+                    "• هشدار خصوصی : پیام «حذف شد / اخطار» فقط برای خودِ فرد نمایش داده می‌شود و بقیه‌ی گروه نمی‌بینند.\n"
+                    "• حالت/تعداد اخطار : وقتی شمارنده‌ی اخطار یک کاربر به این عدد برسد ، طبق «حالت اخطار» مجازات می‌شود.")
             return text, kb([
                 [switch("قفل دستورات", "cmdlock", "cmd")], [switch("قفل ورود", "joinlock", "cmd")],
                 [switch("گزارش مالک", "actlog", "cmd")], [cycle("حالت گزارش", "report_to", "cmd")],
@@ -371,7 +373,7 @@ def setup(core):
             rows = [[btn(f"{t} : {onoff(k not in c['adm_off'])}", f"z:a:perm:{k}",
                          GREEN if k not in c["adm_off"] else RED)] for k, t in ADMIN_PERMS]
             rows += [[btn("◆ محدودیت مالکین و معاونین", "z:a:soon")], [back("p2")]]
-            return (title("دسترسی مدیران") + "\n\n✵ در این قسمت مشخص کنید مدیران گروه به کدام بخش از ربات دسترسی داشته باشند .\n\n"
+            return (title("دسترسی مدیران") + "\n\n• در این قسمت مشخص کنید مدیران گروه به کدام بخش از ربات دسترسی داشته باشند .\n\n"
                     "✓ سبز : فعال ( مدیران دسترسی دارند )\n✗ قرمز : غیرفعال ( صرفا مالک گروه دسترسی دارد )\n\n"
                     "◆ صرفا مالک گروه به این پنل دسترسی دارد !", kb(rows))
         return main_screen()
@@ -419,7 +421,7 @@ def setup(core):
 
     @router.message(group, F.text == "پنل")
     async def open_panel(m: Message, bot: Bot):
-        if await core.sender_is_admin(m, bot) and await core.get_locks(m.chat.id) is not None:
+        if await core.can_setup(m, bot) and await core.get_locks(m.chat.id) is not None:
             text, markup = main_screen()
             keep_open(await m.reply(text, reply_markup=markup))
             if m.from_user and not m.sender_chat:
@@ -433,7 +435,7 @@ def setup(core):
     @router.callback_query(F.data.startswith("z:") | F.data.in_(set(OLD)))
     async def click(c: CallbackQuery, bot: Bot):
         chat_id, uid = c.message.chat.id, c.from_user.id
-        if not await core.is_admin(bot, chat_id, uid) or await core.get_locks(chat_id) is None:
+        if not (await core.is_admin(bot, chat_id, uid) or roles.is_seller(uid)) or await core.get_locks(chat_id) is None:
             return await c.answer(WRONG, show_alert=True)
         parts = ["z", "s", OLD[c.data]] if c.data in OLD else c.data.split(":")
         kind = parts[1]
@@ -470,7 +472,7 @@ def setup(core):
                 elif key == "betray":
                     alert = f"قفل خیانت ادمین ها {'فعال' if value else 'غیرفعال'} شد!"
                 elif key in ("name_timer", "bio_timer"):
-                    alert = f"✵ وضعیت تایمر {'نام' if key == 'name_timer' else 'بیو'} تغییر کرد ."
+                    alert = f"• وضعیت تایمر {'نام' if key == 'name_timer' else 'بیو'} تغییر کرد ."
                     await timer_toggle(bot, chat_id, key, value)
             elif kind == "c":
                 key = parts[2]
@@ -510,16 +512,16 @@ def setup(core):
                 ids = [r[0] for r in await db.run("SELECT user_id FROM warns WHERE chat_id=?", chat_id)]
             else:
                 ids = (await core.xget(chat_id)).get(arg, [])
-            text = f"• {names[arg]} :\n\n" + ("\n".join(who(i) for i in ids[:80]) if ids else "✵ لیست خالی است !")
+            text = f"• {names[arg]} :\n\n" + ("\n".join(who(i) for i in ids[:80]) if ids else "• لیست خالی است !")
             back_to = "lists1" if arg in dict(RANKS) else "lists2"
             await c.message.edit_text(text, reply_markup=kb([[btn("بازگشت ⊵", f"z:s:{back_to}")]]))
         elif what == "ask":
             pending[chat_id, uid] = (arg, time.time() + 120)
             label = {"name_text": "متن نام", "bio_text": "متن بیو", "addword": "کلمه", "delword": "کلمه"}[arg]
-            return await c.answer(f"✵ لطفا ظرف 2 دقیقه ، {label} موردنظر خود را در گروه ارسال کنید .", show_alert=True)
+            return await c.answer(f"• لطفا ظرف 2 دقیقه ، {label} موردنظر خود را در گروه ارسال کنید .", show_alert=True)
         elif what == "nripclear":
             await put(chat_id, "nrip_list", {})
-            return await c.answer("✵ لیست نریپ پاکسازی شد .", show_alert=True)
+            return await c.answer("• لیست نریپ پاکسازی شد .", show_alert=True)
         elif what == "reset":
             if not await is_owner(bot, chat_id, uid):
                 return await c.answer("فقط مالک گروه", show_alert=True)
@@ -531,7 +533,7 @@ def setup(core):
             await core.xput(chat_id, "expire", expire)
             await core.save_locks(chat_id, {})
             await show(c, bot, "manage")
-            return await c.answer("✵ اطلاعات گروه ریست شد .", show_alert=True)
+            return await c.answer("• اطلاعات گروه ریست شد .", show_alert=True)
         await c.answer()
 
     core.main_link = main_link
@@ -699,7 +701,7 @@ def setup(core):
             data = dict(c["nrip_list"])
             mine = set(data.get(str(m.from_user.id), []))
             if text == "لیست نریپ":
-                await m.reply("\n".join(who(i) for i in mine) or "✵ لیست نریپ خالی است !")
+                await m.reply("\n".join(who(i) for i in mine) or "• لیست نریپ خالی است !")
             elif not target:
                 await m.reply("روی پیام کاربر ریپلای کن.")
             else:
@@ -710,7 +712,7 @@ def setup(core):
             return True
         match = re.match(r"^(تنظیم ارشد|عزل ارشد|معاف جوین|حذف معاف جوین|معاف اد|حذف معاف اد|"
                          r"سنجاق|حذف سنجاق|رهایی|لینک|دریافت لینک|اطلاعات گروه|پیکربندی|لغو پاکسازی)$", text)
-        if not match or not await core.sender_is_admin(m, bot):
+        if not match or not await core.can_setup(m, bot):
             return False
         action_ = match[1]
         if "ارشد" in action_ or "معاون" in action_:

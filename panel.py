@@ -204,7 +204,7 @@ def setup(core):
     }
 
     def start_menu():
-        rows = [[b("◈ خرید ربات", "s:buy", "success")],
+        rows = [[b("• خرید ربات", "s:buy", "success")],
                 [b("✦ درباره تیم", "s:team", "danger"), b("✦ امکانات ربات", "s:feat", "danger")],
                 [b("⁉️ چرا ربات اشتراکی؟", "s:why", "danger")]]
         links = [B(text=t, url=os.getenv(k), style="danger")

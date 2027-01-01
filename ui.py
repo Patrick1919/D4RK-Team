@@ -29,7 +29,7 @@ def fa(value):
 
 
 def title(name, note=""):
-    return f"• بخش مورد نظر را انتخاب کنید :\n━━•── {name} ──•━━" + (f"\n\n{note}" if note else "")
+    return f"• بخش مورد نظر را انتخاب کنید :\n━━━━━━━━━━━━\n<b>{name}</b>\n━━━━━━━━━━━━" + (f"\n\n{note}" if note else "")
 
 
 def back(data):
@@ -65,8 +65,14 @@ def cmd(*names):
     return lambda m: norm(getattr(m, "text", None)).replace(" ", "") in wanted
 
 
+TITLES = {}  # user id -> global title (set by sudo, see roles.py)
+
+
 def who(uid, name=None):
-    return f'<a href="tg://user?id={uid}">{html.escape(name or str(uid))}</a>'
+    label = html.escape(name or str(uid))
+    if uid in TITLES:
+        label = f"{html.escape(TITLES[uid])} {label}"
+    return f'<a href="tg://user?id={uid}">{label}</a>'
 
 
 def notice(icon, title, rows=()):

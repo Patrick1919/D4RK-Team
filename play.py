@@ -8,6 +8,7 @@ from aiogram.types import CallbackQuery, Message
 import flair
 import rich
 from rich import p, table
+import ui
 from ui import BLUE, CLOCK_FONT_NAMES, GREEN, RED, btn, cmd, fa, kb, who
 
 START = time.time()  # when this process started (Render wakes the service, the counter restarts)
@@ -225,17 +226,57 @@ def setup(core):
         hint = "یکی را انتخاب کن . سوال به نفری می‌رسد که دکمه را زده ."
         await m.answer(f"🎲 <b>جرئت یا حقیقت</b>\n{hint}", reply_markup=menu(adult))
 
+    # ---------- single player: one question at a time, with next and end buttons ----------
+    SOLO = {}  # (chat id, user id) -> {"kind", "level", "count"}
+
+    def solo_kb(uid, kind, level):
+        return kb([[btn("✅ پاسخ دادم ، سوال بعد", f"tf1:next:{uid}:{kind}:{level}", GREEN)],
+                   [btn("⏹ پایان دادن", f"tf1:end:{uid}", RED)]])
+
     @router.callback_query(F.data.startswith("tf:"))
     async def ask(c: CallbackQuery):
         _, kind, level = c.data.split(":")
-        if level == "a" and not await adult_on(c.message.chat.id):
+        chat_id, uid = c.message.chat.id, c.from_user.id
+        if level == "a" and not await adult_on(chat_id):
             return await c.answer("محتوای ۱۸+ در این گروه خاموش است .", show_alert=True)
-        question = await draw(kind, level, c.message.chat.id)
+        question = await draw(kind, level, chat_id)
         if question is None:
             return await c.answer("سوالی برای این بخش پیدا نشد .", show_alert=True)
-        remember(c.message.chat.id, question)
+        remember(chat_id, question)
+        SOLO[chat_id, uid] = {"kind": kind, "level": level, "count": 0}
         await c.answer()
-        await c.message.answer(question_html(c.from_user, kind, question))
+        await c.message.answer(question_html(c.from_user, kind, question), reply_markup=solo_kb(uid, kind, level))
+
+    @router.callback_query(F.data.startswith("tf1:"))
+    async def solo(c: CallbackQuery):
+        parts = c.data.split(":")
+        action, owner = parts[1], int(parts[2])
+        chat_id = c.message.chat.id
+        if c.from_user.id != owner:
+            return await c.answer("این بازی مال کس دیگری است .", show_alert=True)
+        state = SOLO.get((chat_id, owner))
+        if action == "end":
+            SOLO.pop((chat_id, owner), None)
+            done = state["count"] if state else 0
+            await c.answer()
+            return await c.message.edit_text(ui.notice("⏹", "بازی تمام شد", [
+                ("👤 بازیکن", who(owner, c.from_user.full_name)),
+                ("✅ سوال‌های پاسخ داده‌شده", fa(done)),
+            ]))
+        kind, level = parts[3], parts[4]
+        if level == "a" and not await adult_on(chat_id):
+            return await c.answer("محتوای ۱۸+ در این گروه خاموش است .", show_alert=True)
+        question = await draw(kind, level, chat_id)
+        if question is None:
+            return await c.answer("سوالی برای این بخش پیدا نشد .", show_alert=True)
+        remember(chat_id, question)
+        if state is None:
+            state = {"kind": kind, "level": level, "count": 0}
+            SOLO[chat_id, owner] = state
+        state["count"] += 1
+        await c.answer()
+        await c.message.edit_reply_markup(reply_markup=None)
+        await c.message.answer(question_html(c.from_user, kind, question), reply_markup=solo_kb(owner, kind, level))
 
     @router.message(group, F.text.regexp(r"^(۱۸\+|18\+) (فعال|غیرفعال)$").as_("match"))
     async def adult_toggle(m: Message, match):

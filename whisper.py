@@ -56,7 +56,7 @@ def setup(core):
                 f"• از : {who(w['sender'], w['sender_name'])}\n"
                 f"• برای : {who(w['target'], w['target_name'])}\n"
                 f"• وضعیت : {status}\n\n"
-                "✵ گیرنده فقط یک بار می‌تواند متن را ببیند .")
+                "• گیرنده فقط یک بار می‌تواند متن را ببیند .")
 
     def card_markup(w, username, seen_row):
         wid = w["id"]

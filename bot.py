@@ -1,5 +1,6 @@
 """D4RK Team - Telegram group manager """
 import asyncio, hashlib, html, json, logging, os, re, sqlite3, time
+import roles
 
 import sys
 
@@ -141,7 +142,7 @@ def lock_page(locks, group, page):
         rows.append([btn(f"{ALL[k][0]} {'✓' if on else '✗'}", f"t:{group}:{page}:{k}",
                          "success" if on else "danger"),
                      btn(f"حالت: {MODES[mode] if on else '—'}", f"m:{group}:{page}:{k}", "primary")])
-    rows.append([btn("◄ قبلی", f"p:{group}:{(page - 1) % pages}"),
+    rows.append([btn("• قبلی", f"p:{group}:{(page - 1) % pages}"),
                  btn(f"{page + 1}/{pages}", "noop"),
                  btn("بعدی ►", f"p:{group}:{(page + 1) % pages}")])
     rows.append([btn("بازگشت", "home")])
@@ -155,7 +156,7 @@ admin_cache: dict[int, tuple[float, set]] = {}
 
 
 async def is_admin(bot, chat_id, user_id):
-    if OWNER_ID and user_id == OWNER_ID:  # bot owner: full access in every group
+    if roles.is_sudo(user_id):  # sudo: full access in every group
         return True
     stamp, ids = admin_cache.get(chat_id, (0, set()))
     if time.time() - stamp > 60:
@@ -171,6 +172,11 @@ async def sender_is_admin(m, bot):
     if m.sender_chat and m.sender_chat.id == m.chat.id:  # anonymous admin
         return True
     return bool(m.from_user) and await is_admin(bot, m.chat.id, m.from_user.id)
+
+
+async def can_setup(m, bot):
+    """Admins and sellers can change a group's settings and install the bot."""
+    return await sender_is_admin(m, bot) or (bool(m.from_user) and roles.is_seller(m.from_user.id))
 
 
 @router.message(CommandStart(), F.chat.type == "private")
@@ -287,7 +293,7 @@ def build(bot):
     core = sys.modules[__name__]
     dp = Dispatcher()
     import extra, more, mgmt, panel, commands, replica, submenus, members, cleanup, links, helpmenu, miniapp, premium
-    import lang, owner, stats, whisper, fun, play, games2, funzone, tags
+    import lang, owner, stats, whisper, fun, play, games2, funzone, tags, sightpool
     extra_router, extra_mw, extra_init = extra.setup(core)
     more_router, more_mw, more_init = more.setup(core)
     mgmt_router, mgmt_mw, mgmt_touch, mgmt_init = mgmt.setup(core)
@@ -304,6 +310,8 @@ def build(bot):
     play_router = play.setup(core)
     games2_router = games2.setup(core)
     funzone_router = funzone.setup(core)
+    roles_router, roles_init = roles.setup(core)
+    sight_router, sight_init = sightpool.setup(core)
     tags_router = tags.setup(core)
     for middleware in (track, message_log, mgmt_mw, panel_mw, more_mw, extra_mw, core.load_white, members_mw, lang.middleware):
         dp.message.outer_middleware(middleware)
@@ -311,12 +319,14 @@ def build(bot):
     dp.edited_message.outer_middleware(more_mw)
     dp.callback_query.outer_middleware(mgmt_touch)
     premium_router, premium_init = premium.setup(core)
-    dp.include_routers(tags_router, whisper_router, fun_router, games2_router, funzone_router, play_router, premium_router, owner_router, stats_router, mgmt_router, replica_router, links.setup(core),
+    dp.include_routers(sight_router, roles_router, tags_router, whisper_router, fun_router, games2_router, funzone_router, play_router, premium_router, owner_router, stats_router, mgmt_router, replica_router, links.setup(core),
                        helpmenu.setup(core), miniapp.setup(core), cleanup_router, members_router, command_router,
                        submenu_router, panel_router, more_router, extra_router, router)
 
     async def init():
         await db.init()
+        await roles_init()
+        await sight_init()
         await extra_init()
         await more_init()
         await members_init()
