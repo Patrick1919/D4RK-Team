@@ -1,12 +1,12 @@
 """D4RK Team - truth or dare (normal and 18+), service status, and the owner's pages for them."""
-import random, time
+import asyncio, random, time
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.types import CallbackQuery, Message
 
 import rich
 from rich import p, table
-from ui import GREEN, RED, btn, fa, kb, who
+from ui import BLUE, GREEN, RED, btn, fa, kb, who
 
 START = time.time()  # when this process started (Render wakes the service, the counter restarts)
 TRUTH = {
@@ -141,6 +141,16 @@ DARE["a"] += [
 ADD = {}  # owner id -> (kind, level) waiting for the next text
 
 
+LOBBY = {}  # chat id -> group game waiting for players
+MP = {}     # chat id -> group game that is running
+LAST = []   # (chat id, question) of the latest asked questions, for the owner to check
+
+
+def remember(chat_id, text):
+    LAST.append((chat_id, text))
+    del LAST[:-10]
+
+
 def setup(core):
     router = Router()
     group = F.chat.type.in_({"group", "supergroup"})
@@ -152,12 +162,25 @@ def setup(core):
         if not ready:
             await core.db.run("CREATE TABLE IF NOT EXISTS tf_questions(id INTEGER PRIMARY KEY AUTOINCREMENT, "
                               "kind TEXT, level TEXT, text TEXT)")
+            await core.db.run("CREATE TABLE IF NOT EXISTS tf_settings(k TEXT PRIMARY KEY, v TEXT)")
             ready = True
 
     async def custom(kind, level):
         await ensure()
         rows = await core.db.run("SELECT text FROM tf_questions WHERE kind=? AND level=?", kind, level)
         return [r[0] for r in rows]
+
+    DEFAULTS = {"max_players": 10, "rounds": 3, "turn_secs": 60}
+
+    async def setting(key):
+        await ensure()
+        rows = await core.db.run("SELECT v FROM tf_settings WHERE k=?", key)
+        return int(rows[0][0]) if rows else DEFAULTS[key]
+
+    async def set_setting(key, value):
+        await ensure()
+        await core.db.run("INSERT INTO tf_settings(k, v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                          key, str(value))
 
     async def pool(kind, level):
         return (TRUTH if kind == "t" else DARE)[level] + await custom(kind, level)
@@ -184,6 +207,7 @@ def setup(core):
         if level == "a" and not await adult_on(c.message.chat.id):
             return await c.answer("محتوای ۱۸+ در این گروه خاموش است .", show_alert=True)
         question = random.choice(await pool(kind, level))
+        remember(c.message.chat.id, question)
         label = "حقیقت" if kind == "t" else "جرئت"
         await c.answer()
         await c.message.answer(f"🎲 {who(c.from_user.id, c.from_user.full_name)} ، {label} :\n{question}")
@@ -222,15 +246,36 @@ def setup(core):
         body = (p("🎲 <b>جرئت یا حقیقت</b>")
                 + table(["بخش", "سوال اصلی", "اضافه‌شده"], rows)
                 + p("برای افزودن سوال یکی از دکمه‌ها را بزن و بعد متن سوال را بفرست . «لغو» یعنی انصراف ."))
+        mx, rounds, secs = await setting("max_players"), await setting("rounds"), await setting("turn_secs")
+
+        def choice(label, key, value, options):
+            return ([[btn(f"• {label} : {fa(value)}", "noop", BLUE)]]
+                    + [[btn(f"{'✓ ' if v == value else ''}{fa(v)}", f"o:tf:set:{key}:{v}",
+                            GREEN if v == value else RED) for v in options]])
+
         markup = kb([[btn("➕ حقیقت عادی", "o:tf:add:t:n", GREEN), btn("➕ جرئت عادی", "o:tf:add:d:n", GREEN)],
                      [btn("➕ حقیقت ۱۸+", "o:tf:add:t:a", GREEN), btn("➕ جرئت ۱۸+", "o:tf:add:d:a", GREEN)],
                      [btn("🗑 حذف آخرین سوال اضافه‌شده", "o:tf:undo", RED)],
-                     [btn("→ بازگشت", "o:home", None)]])
+                     [btn("🕘 آخرین سوال‌ها", "o:tf:last", BLUE)]]
+                    + choice("بازیکن حداکثر", "max_players", mx, (5, 10, 15))
+                    + choice("تعداد دور", "rounds", rounds, (1, 3, 5))
+                    + choice("زمان هر نوبت ( ثانیه )", "turn_secs", secs, (30, 60, 90))
+                    + [[btn("→ بازگشت", "o:home", None)]])
         return body, markup
 
     @router.callback_query(F.data.startswith("o:tf"), owner)
     async def tf_owner(c: CallbackQuery):
         parts = c.data.split(":")
+        if len(parts) == 5 and parts[2] == "set":
+            await set_setting(parts[3], int(parts[4]))
+            await c.answer("ذخیره شد .")
+            body, markup = await tf_page()
+            return await rich.edit(c, body, markup)
+        if c.data == "o:tf:last":
+            await c.answer()
+            lines = "\n".join(f"• {t}" for _, t in LAST[-10:]) or "هنوز سوالی پرسیده نشده ."
+            return await rich.edit(c, p("🕘 <b>آخرین سوال‌ها</b>") + p(lines),
+                                   kb([[btn("→ بازگشت", "o:tf", None)]]))
         if len(parts) == 5 and parts[2] == "add":
             ADD[c.from_user.id] = (parts[3], parts[4])
             await c.answer()
@@ -265,5 +310,147 @@ def setup(core):
                 + table(["مورد", "مقدار"], [["سوال‌های اضافه‌شده", fa(rows[0][0])],
                                             ["ثبت در گروه", "با دستور «وضعیت ربات»"]]))
         await rich.edit(c, body, kb([[btn("🔄 بروزرسانی", "o:svc", None)], [btn("→ بازگشت", "o:home", None)]]))
+
+    # ---------- group game: several players, turns, tags ----------
+    def lobby_markup():
+        return kb([[btn("✋ ورود", "mp:join", GREEN)],
+                   [btn("▶️ شروع بازی", "mp:start", GREEN), btn("⏹ پایان", "mp:stop", RED)]])
+
+    def lobby_text(lob):
+        names = "\n".join(f"• {who(u, n)}" for u, n in lob["players"].items()) or "هنوز کسی وارد نشده"
+        return ("🎲 <b>جرئت یا حقیقت گروهی</b>\nبرای ورود دکمه «ورود» را بزن . حداقل دو نفر لازم است .\n"
+                f"👥 بازیکنان ( {fa(len(lob['players']))} از {fa(lob['max'])} ) :\n{names}")
+
+    async def can_manage(bot, chat_id, uid, creator=None):
+        return uid in (creator, core.OWNER_ID) or await core.is_admin(bot, chat_id, uid)
+
+    async def open_lobby(bot, chat_id, uid):
+        if chat_id in MP or chat_id in LOBBY:
+            return await bot.send_message(chat_id, "یک بازی گروهی در جریان است .")
+        lob = {"creator": uid, "players": {}, "max": await setting("max_players"), "msg": None}
+        LOBBY[chat_id] = lob
+        msg = await bot.send_message(chat_id, lobby_text(lob), reply_markup=lobby_markup())
+        lob["msg"] = msg.message_id
+
+    async def stop_game(bot, chat_id):
+        LOBBY.pop(chat_id, None)
+        if MP.pop(chat_id, None):
+            await bot.send_message(chat_id, "⏹ بازی گروهی متوقف شد .")
+
+    async def next_turn(bot, chat_id):
+        g = MP.get(chat_id)
+        if not g:
+            return
+        uid, name = g["players"][g["idx"]]
+        g["turn"] += 1
+        g["current"], g["stage"] = uid, "choose"
+        g["secs"], g["rounds"] = await setting("turn_secs"), await setting("rounds")
+        rows = [[btn("🟢 حقیقت عادی", "mp:c:t:n", GREEN), btn("🔴 جرئت عادی", "mp:c:d:n", GREEN)]]
+        if g["adult"]:
+            rows.append([btn("🔞 حقیقت ۱۸+", "mp:c:t:a", RED), btn("🔞 جرئت ۱۸+", "mp:c:d:a", RED)])
+        await bot.send_message(chat_id, f"🎲 نوبت {who(uid, name)} است\n• دور {fa(g['round'])} از {fa(g['rounds'])}\n"
+                                        f"⏱ {fa(g['secs'])} ثانیه فرصت داری .", reply_markup=kb(rows))
+        asyncio.create_task(turn_timer(bot, chat_id, g["turn"], g["secs"]))
+
+    async def turn_timer(bot, chat_id, tid, secs):
+        await asyncio.sleep(secs)
+        g = MP.get(chat_id)
+        if g and g["turn"] == tid:
+            uid, name = g["players"][g["idx"]]
+            await bot.send_message(chat_id, f"⏱ {who(uid, name)} وقت نداشت . نوبت رد شد .")
+            await advance(bot, chat_id)
+
+    async def advance(bot, chat_id):
+        g = MP.get(chat_id)
+        if not g:
+            return
+        g["idx"] += 1
+        if g["idx"] >= len(g["players"]):
+            g["idx"], g["round"] = 0, g["round"] + 1
+        if g["round"] > await setting("rounds"):
+            MP.pop(chat_id, None)
+            return await bot.send_message(chat_id, "🏁 بازی تمام شد ! ممنون که بازی کردید .")
+        await next_turn(bot, chat_id)
+
+    @router.message(group, F.text.in_({"جرئت حقیقت گروهی", "بازی گروهی"}))
+    async def lobby_cmd(m: Message, bot: Bot):
+        await open_lobby(bot, m.chat.id, m.from_user.id)
+
+    @router.message(group, F.text == "پایان بازی")
+    async def stop_cmd(m: Message, bot: Bot):
+        if await can_manage(bot, m.chat.id, m.from_user.id):
+            await stop_game(bot, m.chat.id)
+
+    @router.callback_query(F.data == "mp:lobby")
+    async def lobby_btn(c: CallbackQuery, bot: Bot):
+        await c.answer()
+        await open_lobby(bot, c.message.chat.id, c.from_user.id)
+
+    @router.callback_query(F.data == "mp:join")
+    async def join(c: CallbackQuery, bot: Bot):
+        lob = LOBBY.get(c.message.chat.id)
+        if not lob:
+            return await c.answer("بازی‌ای در انتظار بازیکن نیست .", show_alert=True)
+        if c.from_user.id in lob["players"]:
+            return await c.answer("تو قبلاً وارد شده‌ای .")
+        if len(lob["players"]) >= lob["max"]:
+            return await c.answer("ظرفیت بازی پر است .", show_alert=True)
+        lob["players"][c.from_user.id] = c.from_user.full_name
+        await c.answer("وارد شدی ✅")
+        await bot.edit_message_text(lobby_text(lob), chat_id=c.message.chat.id, message_id=lob["msg"],
+                                    reply_markup=lobby_markup())
+
+    @router.callback_query(F.data == "mp:start")
+    async def start_mp(c: CallbackQuery, bot: Bot):
+        chat = c.message.chat.id
+        lob = LOBBY.get(chat)
+        if not lob:
+            return await c.answer("بازی‌ای در انتظار بازیکن نیست .", show_alert=True)
+        if not await can_manage(bot, chat, c.from_user.id, lob["creator"]):
+            return await c.answer("فقط سازنده بازی یا ادمین می‌تواند شروع کند .", show_alert=True)
+        if len(lob["players"]) < 2:
+            return await c.answer("حداقل دو نفر لازم است .", show_alert=True)
+        LOBBY.pop(chat, None)
+        MP[chat] = {"creator": lob["creator"], "players": list(lob["players"].items()), "idx": 0, "round": 1,
+                    "turn": 0, "current": None, "stage": "choose", "adult": await adult_on(chat)}
+        await c.answer()
+        await bot.edit_message_text("🎲 بازی شروع شد !", chat_id=chat, message_id=lob["msg"])
+        await next_turn(bot, chat)
+
+    @router.callback_query(F.data == "mp:stop")
+    async def stop_btn(c: CallbackQuery, bot: Bot):
+        chat = c.message.chat.id
+        game = LOBBY.get(chat) or MP.get(chat) or {}
+        if not await can_manage(bot, chat, c.from_user.id, game.get("creator")):
+            return await c.answer("فقط سازنده بازی یا ادمین می‌تواند آن را متوقف کند .", show_alert=True)
+        await c.answer()
+        await stop_game(bot, chat)
+
+    @router.callback_query(F.data.startswith("mp:c:"))
+    async def choose(c: CallbackQuery, bot: Bot):
+        chat = c.message.chat.id
+        g = MP.get(chat)
+        if not g or c.from_user.id != g["current"] or g["stage"] != "choose":
+            return await c.answer("الان نوبت تو نیست .", show_alert=True)
+        _, _, kind, level = c.data.split(":")
+        if level == "a" and not g["adult"]:
+            return await c.answer("۱۸+ در این گروه خاموش است .", show_alert=True)
+        question = random.choice(await pool(kind, level))
+        remember(chat, question)
+        g["stage"] = "answer"
+        await c.answer()
+        label = "حقیقت" if kind == "t" else "جرئت"
+        await c.message.answer(f"🎲 {who(c.from_user.id, c.from_user.full_name)} ، {label} :\n{question}",
+                               reply_markup=kb([[btn("✅ انجام شد", "mp:done", GREEN)]]))
+
+    @router.callback_query(F.data == "mp:done")
+    async def done(c: CallbackQuery, bot: Bot):
+        chat = c.message.chat.id
+        g = MP.get(chat)
+        if not g or c.from_user.id != g["current"] or g["stage"] != "answer":
+            return await c.answer("الان نوبت تو نیست .", show_alert=True)
+        await core.count(chat, "gamept", c.from_user.id, c.from_user.full_name)
+        await c.answer("امتیاز +۱")
+        await advance(bot, chat)
 
     return router

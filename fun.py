@@ -135,7 +135,9 @@ def setup(core):
     async def games_menu(m: Message):
         rows = [[btn(GAME_NAMES["math"], "fun:g:math", GREEN), btn(GAME_NAMES["word"], "fun:g:word", GREEN)],
                 [btn(GAME_NAMES["num"], "fun:g:num", GREEN), btn(GAME_NAMES["type"], "fun:g:type", GREEN)],
-                [btn("🎲 جرئت یا حقیقت", "fun:tf", GREEN), btn("🏆 امتیاز امروز", "fun:pts", BLUE)]]
+                [btn("🎲 جرئت یا حقیقت", "fun:tf", GREEN)],
+                [btn("👥 جرئت یا حقیقت گروهی", "mp:lobby", GREEN)],
+                [btn("🏆 امتیاز امروز", "fun:pts", BLUE)]]
         await rich.send(m.bot, m.chat.id, p("🎮 <b>بازی‌ها</b>", "یکی را انتخاب کن . برنده هر بازی یک امتیاز می‌گیرد ."),
                         kb(rows), m.message_id)
 
