@@ -241,6 +241,27 @@ def setup(core):
             [btn("• قابلیت ویژه", "v:i:feat", GREEN)], [btn("• ورود به پنل", "home", GREEN)],
             [btn("• بستن ✗", "close")]])
 
+    async def add_helper(chat_id, bot):
+        """Bot makes an invite link, the helper account joins with it, then the bot makes the helper admin."""
+        if not core.helper_ready():
+            return "هلپر تنظیم نشده . HELPER_SESSION و API_ID و API_HASH را در Render بگذار ."
+        try:
+            from telethon.tl.functions.messages import ImportChatInviteRequest
+            link = (await core.xget(chat_id)).get("invite")
+            if not link or "/+" not in link:
+                link = (await bot.create_chat_invite_link(chat_id, name="helper")).invite_link
+            client = await core.get_helper()
+            await client(ImportChatInviteRequest(link.rsplit("+", 1)[-1]))
+            hid = (await client.get_me()).id
+            await bot.promote_chat_member(chat_id, hid, can_manage_chat=True, can_delete_messages=True,
+                                          can_restrict_members=True, can_invite_users=True,
+                                          can_pin_messages=True, can_manage_video_chats=True)
+            core.admin_cache.pop(chat_id, None)
+            return "✅ هلپر وارد گروه شد و ادمین شد ."
+        except Exception as e:  # noqa: BLE001 - say what failed
+            core.log.info("add helper failed in %s: %s", chat_id, e)
+            return "❌ نشد : ربات باید دسترسی «افزودن عضو» و «افزودن ادمین» داشته باشد ."
+
     @router.message(F.chat.type.in_({"group", "supergroup"}), F.text == "نصب")
     async def install(msg: Message, bot: Bot):
         if not await core.can_setup(msg, bot):
@@ -292,7 +313,7 @@ def setup(core):
                     return await c.answer(f"اعتبار : {days} روز . برای تمدید در گروه بنویس «اعتبار» ." if core.subscription()
                                           else "اعتبار : نامحدود", show_alert=True)
                 if a[0] == "helper":
-                    return await c.answer("هلپر با متغیر HELPER_SESSION تنظیم می‌شود ( README ) .", show_alert=True)
+                    return await c.answer(await add_helper(chat_id, bot), show_alert=True)
                 me = await bot.get_chat_member(chat_id, bot.id)
                 ok = getattr(me, "can_delete_messages", False) and getattr(me, "can_restrict_members", False)
                 core.admin_cache.pop(chat_id, None)
