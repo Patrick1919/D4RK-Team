@@ -223,7 +223,17 @@ def setup(core):
     # ---------- status ----------
     @router.message(F.chat.type.in_({"group", "supergroup", "private"}), F.text == "وضعیت ربات")
     async def status(m: Message):
-        await m.answer(uptime_text())
+        cfg = await core.xget(m.chat.id) if m.chat.type != "private" else {}
+        role = "owner" if m.from_user.id == core.OWNER_ID else (
+            "mod" if m.from_user.id in (cfg.get("mods") or []) else
+            "vip" if m.from_user.id in (cfg.get("vip") or []) else "user")
+        if role == "user":
+            return await m.answer(uptime_text())
+        hello = {"owner": ["👑 روشنم ، مالک عزیز . همه‌چیز سر جای خودش است .", "👑 بیدارم و منتظر فرمانم .",
+                           "👑 روشنم و آماده‌ام ، بفرما ."],
+                 "mod": ["🛡 روشنم ، مدیر . آماده‌ام .", "🛡 بیدارم و گوش به فرمانم ."],
+                 "vip": ["💎 روشنم و در خدمت ویژه‌ها .", "💎 بیدارم ، هرچه بخواهی آماده است ."]}[role]
+        await m.answer(f"{random.choice(hello)}\n{uptime_text()}")
 
     def uptime_text():
         secs = int(time.time() - START)

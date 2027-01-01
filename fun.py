@@ -48,6 +48,32 @@ TRIVIA = [
     ("یک بزرگسال معمولاً چند دندان دارد؟", ["۳۲", "32", "سی و دو"]),
     ("نزدیک‌ترین ستاره به زمین کدام است؟", ["خورشید"]), ("پرجمعیت‌ترین شهر ایران کدام است؟", ["تهران"]),
 ]
+CROWN = {
+    "owner": ["👑 مالک عزیز ، تو همیشه اولی", "👑 باز هم تو بردی ، مالک", "👑 تخت سلطنت مال توست"],
+    "mod": ["🛡 مدیر گروه ، عالی بود", "🛡 دمت گرم ، مدیر"],
+    "vip": ["💎 ویژه‌ی گروه ، درخشیدی", "💎 عالی بود ، ویژه"],
+    "user": ["🔥 برد ! خوب بازی کردی", "🔥 آفرین ، برنده شدی"],
+}
+
+
+def role_of(cfg, uid, owner_id):
+    if uid == owner_id:
+        return "owner"
+    if uid in (cfg.get("vip") or []):
+        return "vip"
+    if uid in (cfg.get("mods") or []):
+        return "mod"
+    return "user"
+
+
+def frame(title, body):
+    return f"━━•── {title} ──•━━\n{body}"
+
+
+def body_of(text):
+    return text.split("\n", 1)[1] if "\n" in text else text
+
+
 GAMES = {}   # chat id -> the game that is running now (one per group)
 GAME_NAMES = {"math": "🧮 ریاضی سریع", "word": "🔤 حدس کلمه", "num": "🔢 حدس عدد", "type": "⌨️ تایپ سریع",
               "riddle": "🧩 معما", "trivia": "❓ مسابقه دانش", "react": "⚡ واکنش سریع",
@@ -158,6 +184,13 @@ def setup(core):
         return {"ans": sentence, "secs": 60, "hint": f"💡 راهنما : جمله با «{sentence.split()[0]}» شروع می‌شود .",
                 "text": f"⌨️ <b>تایپ سریع</b>\nاین جمله را اول و دقیق تایپ کن :\n<code>{sentence}</code>"}
 
+    async def tag(m):
+        return who(m.from_user.id, m.from_user.full_name)
+
+    async def crown(m):
+        cfg = await core.xget(m.chat.id)
+        return random.choice(CROWN[role_of(cfg, m.from_user.id, core.OWNER_ID)])
+
     async def start_game(bot, chat_id, kind):
         if not await enabled(chat_id):
             return await bot.send_message(chat_id, "بازی‌ها توسط مدیر گروه خاموش شده‌اند .")
@@ -165,7 +198,8 @@ def setup(core):
             return await bot.send_message(chat_id, "یک بازی در جریان است . صبر کن تمام شود .")
         game = new_game(kind) | {"kind": kind, "bot": bot, "chat": chat_id, "started": time.time()}
         GAMES[chat_id] = game
-        await bot.send_message(chat_id, game["text"] + f"\n⏱ {fa(game['secs'])} ثانیه فرصت داری .")
+        await bot.send_message(chat_id, frame(GAME_NAMES[kind], body_of(game["text"]) +
+                                               f"\n⏱ {fa(game['secs'])} ثانیه فرصت داری ."))
 
         async def hint_later():
             await asyncio.sleep(game["secs"] / 2)
@@ -187,7 +221,7 @@ def setup(core):
             await asyncio.sleep(game["delay"])
             if GAMES.get(chat_id) is game:
                 game["go"], game["started"] = True, time.time()
-                await bot.send_message(chat_id, "⚡ <b>الان!</b> بنویس : <code>بزن</code>")
+                await bot.send_message(chat_id, frame("⚡ الان!", "اولین نفری که بنویسد : <code>بزن</code>"))
 
         if kind == "react":
             asyncio.create_task(go_later())
@@ -276,7 +310,7 @@ def setup(core):
             game["used"].add(text)
             game["need"] = text[-1]
             await core.count(m.chat.id, "gamept", m.from_user.id, m.from_user.full_name)
-            return await m.reply(f"✅ خوب بود ! کلمه بعدی باید با «{game['need']}» شروع شود .")
+            return await m.reply(frame("🔗 زنجیره", f"{await tag(m)} ✅\nکلمه بعدی باید با «{game['need']}» شروع شود ."))
         if game["kind"] == "react":
             if not game.get("go") or text != "بزن":
                 return
@@ -284,8 +318,8 @@ def setup(core):
             ms = int((time.time() - game["started"]) * 1000)
             points = 2 if ms < 1000 else 1
             await core.count(m.chat.id, "gamept", m.from_user.id, m.from_user.full_name, points)
-            return await m.reply(f"⚡ {who(m.from_user.id, m.from_user.full_name)} اول رسید !\n"
-                                 f"زمان واکنش : <b>{fa(ms)}</b> میلی‌ثانیه\n• امتیاز +{fa(points)}")
+            return await m.reply(frame("⚡ اول رسید", f"{await tag(m)}\n{await crown(m)}\n"
+                                       f"زمان واکنش : <b>{fa(ms)}</b> میلی‌ثانیه\n• امتیاز +{fa(points)}"))
         if game["kind"] == "num":
             if not text.isdigit():
                 return
@@ -304,7 +338,7 @@ def setup(core):
         GAMES.pop(m.chat.id, None)
         points = 2 if time.time() - game["started"] < game["secs"] / 2 else 1
         await core.count(m.chat.id, "gamept", m.from_user.id, m.from_user.full_name, points)
-        await m.reply(f"🏆 {who(m.from_user.id, m.from_user.full_name)} برنده شد !\n"
-                      f"پاسخ : <b>{game['ans']}</b>\n• امتیاز +{fa(points)}")
+        await m.reply(frame("🏆 برنده", f"{await tag(m)}\n{await crown(m)}\n"
+                            f"پاسخ : <b>{game['ans']}</b>\n• امتیاز +{fa(points)}"))
 
     return router
