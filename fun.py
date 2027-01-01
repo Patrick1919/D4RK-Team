@@ -263,6 +263,8 @@ def setup(core):
                 [btn(GAME_NAMES["riddle"], "fun:g:riddle", GREEN)],
                 [btn(GAME_NAMES["trivia"], "fun:g:trivia", GREEN), btn(GAME_NAMES["react"], "fun:g:react", GREEN)],
                 [btn(GAME_NAMES["chain"], "fun:g:chain", GREEN)],
+                [btn("🔤 اسم فامیل", "g2:nf", GREEN), btn("🔠 وردل فارسی", "g2:wd", GREEN)],
+                [btn("🎭 مافیای کامل", "g2:mf", GREEN)],
                 [btn("🎲 جرئت یا حقیقت", "fun:tf", GREEN)],
                 [btn("👥 جرئت یا حقیقت گروهی", "mp:lobby", GREEN)],
                 [btn("🏆 امتیاز امروز", "fun:pts", BLUE)]]
