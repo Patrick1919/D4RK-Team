@@ -67,7 +67,7 @@ def setup(core):
             level = c.get("porn_level", "users")
             rows = [switch("وضعیت ضد پورن", c.get("porn"), "v:t:m:porn"),
                     [btn(f"• قدرت تشخیص : {fa(strength)}٪", "noop", GREEN)],
-                    [btn("««", "v:s:-10"), btn("‹", "v:s:-1"), btn("›", "v:s:1"), btn("»»", "v:s:10")],
+                    [btn("‹ ۱۰-", "v:s:-10"), btn("‹ ۵-", "v:s:-5"), btn("۵+ ›", "v:s:5"), btn("۱۰+ ›", "v:s:10")],
                     [btn(f"{'✓ ' if key == level else ''}{label}", f"v:lv:{key}", GREEN if key == level else RED)
                      for key, label in LEVELS.items()],
                     [btn(f"• امروز حذف شده : {fa(blocked)}", "noop", GREEN if blocked else RED)],
