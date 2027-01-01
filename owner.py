@@ -160,7 +160,19 @@ def setup(core):
         core.admin_cache.pop(ev.chat.id, None)
         try:
             if after == "administrator":
-                await bot.send_message(ev.chat.id, "• ربات ادمین شد ✓\n• برای نصب بنویسید : «نصب» یا install")
+                helper_note = ""
+                if core.helper_ready():  # the bot, as admin, makes the helper account admin too
+                    try:
+                        client = await core.get_helper()
+                        hid = (await client.get_me()).id
+                        await bot.promote_chat_member(ev.chat.id, hid, can_manage_chat=True, can_delete_messages=True,
+                                                      can_restrict_members=True, can_invite_users=True,
+                                                      can_pin_messages=True, can_manage_video_chats=True)
+                        helper_note = "\n• هلپر هم ادمین شد ✓"
+                    except Exception as e:  # noqa: BLE001 - e.g. the bot lacks the right to add admins
+                        core.log.info("could not make the helper admin in %s: %s", ev.chat.id, e)
+                await bot.send_message(ev.chat.id, "• ربات ادمین شد ✓" + helper_note
+                                       + "\n• برای نصب بنویسید : «نصب» یا install")
             elif before in ("left", "kicked"):
                 # on success the helper's promotion fires the admin event, which posts the reply
                 if not await self_admin(ev.chat.id, bot):
