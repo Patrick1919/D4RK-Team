@@ -216,12 +216,26 @@ def setup(core):
     core.answers = {k: save_text for k in ("welcome", "bye", "jointext", "channel", "addfilter", "delfilter",
                                            "addreport")}
 
+    MENU_TEXT = "• به بخش نصب ربات خوش آمدید :"
+    FEAT_TEXT = "• قابلیت‌های ویژه ( با زدن هر کدام فعال یا غیرفعال می‌شود ) :"
+    # label, store, key, default when the group never set it
+    FEATURES = [("نجوا", "m", "whisper", True), ("بازی", "m", "games", True),
+                ("ضد خیانت", "m", "betray", False), ("ضد تبچی", "m", "captcha", False),
+                ("ضد ممبر دزد", "m", "thief", False), ("ضد سندر", "m", "sender", False),
+                ("هوش مصنوعی", "m", "ai", False)]
+    AUTO_ON = ("whisper", "games", "betray", "captcha", "thief", "sender")  # what «نصب خودکار» switches on
+
+    def feat_markup(cfg):
+        rows = [[btn(f"{label} : {'فعال ✓' if cfg.get(key, default) else 'غیرفعال ✗'}", f"v:i:ft:{i}",
+                     GREEN if cfg.get(key, default) else RED)]
+                for i, (label, _, key, default) in enumerate(FEATURES)]
+        return kb(rows + [[btn("• نصب خودکار 🚀", "v:i:auto", GREEN)], [btn("→ بازگشت", "v:i:menu", None)]])
+
     def install_menu():
         return kb([
             [btn("• تنظیم اعتبار", "v:i:credit"), btn("• نصب خودکار", "v:i:auto")],
             [btn("• افزودن هلپر", "v:i:helper"), btn("• پیکربندی", "v:i:config")],
-            [btn("• قابلیت ویژه", "z:s:p1", GREEN)], [btn("• ورود به پنل", "home", GREEN)],
-            [btn("• لینک گروه 🔗", "z:s:link", GREEN)],
+            [btn("• قابلیت ویژه", "v:i:feat", GREEN)], [btn("• ورود به پنل", "home", GREEN)],
             [btn("• بستن ✗", "close")]])
 
     @router.message(F.chat.type.in_({"group", "supergroup"}), F.text == "نصب")
@@ -237,7 +251,8 @@ def setup(core):
         period = (await core.mget(msg.chat.id)).get("statreset", 7)
         await msg.reply(f"◄ آمار کل گروه بروزرسانی شد !\n• مدت زمان ریست : {period or 'هرگز'}"
                         f"{' روز' if period else ''}\n{await core.on_install(msg, bot)}")
-        await msg.reply("• به بخش نصب ربات خوش آمدید :", reply_markup=install_menu())
+        await msg.reply("• برای ورود به بخش نصب دکمه‌ی «نصب» را بزن :",
+                        reply_markup=kb([[btn("• نصب 🚀", "v:i:menu", GREEN)]]))
 
     @router.callback_query(F.data.startswith("v:"))
     async def click(c: CallbackQuery, bot: Bot):
@@ -247,6 +262,23 @@ def setup(core):
         _, act, *a = c.data.split(":")
         page, toast, alert = 0, None, False
         try:
+            if act == "i" and a[0] in ("menu", "feat", "ft", "auto"):
+                if a[0] == "menu":
+                    await c.answer()
+                    return await c.message.edit_text(MENU_TEXT, reply_markup=install_menu())
+                if not await core.allowed(bot, chat_id, uid, "panel"):
+                    return await c.answer("تغییر تنظیمات فقط برای مالک گروه فعاله.", show_alert=True)
+                if a[0] == "ft":
+                    _, _, key, default = FEATURES[int(a[1])]
+                    cfg = await core.mget(chat_id)
+                    await core.mput(chat_id, key, not cfg.get(key, default))
+                if a[0] == "auto":
+                    for key in AUTO_ON:
+                        await core.mput(chat_id, key, True)
+                    await c.answer("✅ قابلیت‌های لازم فعال شد .")
+                else:
+                    await c.answer()
+                return await c.message.edit_text(FEAT_TEXT, reply_markup=feat_markup(await core.mget(chat_id)))
             if act == "i":
                 if a[0] == "credit":
                     days = max(0, int(((await core.xget(chat_id))["expire"] - time.time()) / 86400))
